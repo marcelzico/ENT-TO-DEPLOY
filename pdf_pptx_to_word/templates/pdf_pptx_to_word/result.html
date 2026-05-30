@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Extraction Result</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 800px;
+            margin: 40px auto;
+            padding: 20px;
+            background: #f8f9fa;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .success {
+            color: #28a745;
+            font-size: 18px;
+            font-weight: 600;
+            text-align: center;
+            padding: 15px;
+            background: #d4edda;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+        .error {
+            color: #dc3545;
+            font-size: 18px;
+            font-weight: 600;
+            text-align: center;
+            padding: 15px;
+            background: #f8d7da;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+        .download-btn {
+            display: block;
+            width: 200px;
+            margin: 30px auto;
+            padding: 15px;
+            background: #007bff;
+            color: white;
+            text-align: center;
+            text-decoration: none;
+            border-radius: 5px;
+            font-weight: 600;
+            font-size: 16px;
+            transition: background 0.3s;
+        }
+        .download-btn:hover {
+            background: #0056b3;
+            text-decoration: none;
+            color: white;
+        }
+        .preview-section {
+            margin-top: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 5px;
+        }
+        .preview-item {
+            margin-bottom: 10px;
+            padding: 10px;
+            background: white;
+            border-left: 4px solid #007bff;
+        }
+        .text-item {
+            border-left-color: #28a745;
+        }
+        .table-item {
+            border-left-color: #ffc107;
+        }
+        .image-item {
+            border-left-color: #dc3545;
+        }
+        .back-link {
+            display: block;
+            text-align: center;
+            margin-top: 20px;
+            color: #6c757d;
+        }
+        .stats {
+            text-align: center;
+            color: #6c757d;
+            margin-bottom: 20px;
+        }
+        .stats {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin: 20px 0;
+        }
+        .stat-item {
+            text-align: center;
+            padding: 10px 20px;
+            background: #e9ecef;
+            border-radius: 5px;
+            min-width: 100px;
+        }
+        .stat-label {
+            display: block;
+            font-size: 12px;
+            color: #6c757d;
+            margin-bottom: 5px;
+        }
+        .stat-value {
+            display: block;
+            font-size: 24px;
+            font-weight: bold;
+            color: #007bff;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        {% if result.success %}
+            <div class="success">✓ PDF successfully extracted to Word document!</div>
+            
+            <div class="stats">
+                Extracted {{ result.total_items }} content items
+            </div>
+            
+            <a href="{% url 'pdf_pptx_to_word:download_document' document.id %}" class="download-btn" download>
+                Download Word Document
+            </a>
+
+            <!-- Add this to the result.html template after the success message -->
+            {% if result.stats %}
+            <div class="stats">
+                <div class="stat-item">
+                    <span class="stat-label">Text Lines:</span>
+                    <span class="stat-value">{{ result.stats.text }}</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Tables:</span>
+                    <span class="stat-value">{{ result.stats.tables }}</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Images:</span>
+                    <span class="stat-value">{{ result.stats.images }}</span>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Add this section after the stats -->
+            {% if result.extractor_type == 'ocr' %}
+            <div class="ocr-info">
+                <h3>OCR Information:</h3>
+                <p><strong>Language:</strong> {{ result.language|upper }}</p>
+                {% if result.stats.avg_confidence %}
+                    <p><strong>Average Confidence:</strong> {{ result.stats.avg_confidence }}%</p>
+                {% endif %}
+                <p><strong>Processing Method:</strong> Optical Character Recognition</p>
+            </div>
+
+            <div class="content-preview">
+                <h3>Extracted Content Preview (with confidence scores):</h3>
+                {% for item in result.content_preview %}
+                    <div class="preview-item {% if item.type == 'text' %}text-item{% elif item.type == 'table' %}table-item{% else %}image-item{% endif %}">
+                        {% if item.type == 'text' %}
+                            <strong>Text ({{ item.confidence }}%):</strong> {{ item.content }}
+                        {% elif item.type == 'table' %}
+                            <strong>Table ({{ item.confidence }}%):</strong> {{ item.rows }} rows × {{ item.cols }} columns
+                        {% elif item.type == 'image' %}
+                            <strong>Image:</strong> Page {{ item.page }}
+                        {% endif %}
+                        
+                    </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+            
+            {% if result.content_preview %}
+                <div class="preview-section">
+                    <h3>Content Preview (First {{ result.content_preview|length }} items):</h3>
+                    
+                    {% for item in result.content_preview %}
+                        <div class="preview-item {% if item.type == 'text' %}text-item{% elif item.type == 'table' %}table-item{% else %}image-item{% endif %}">
+                            {% if item.type == 'text' %}
+                                <strong>Text:</strong> {{ item.content }}
+                            {% elif item.type == 'table' %}
+                                <strong>Table:</strong> {{ item.rows }} rows × {{ item.cols }} columns
+                            {% elif item.type == 'image' %}
+                                <strong>Image:</strong> {{ item.caption }}
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+            <!-- In templates/document_extractor/result.html -->
+
+        {% else %}
+            <div class="error">✗ Error: {{ result.error|default:"Failed to process PDF" }}</div>
+        {% endif %}
+        {% if result.extractor_type == 'ocr_text' %}
+        <div class="ocr-info" style="background: #e8f5e8; padding: 15px; border-radius: 5px; margin: 15px 0;">
+            <h3>OCR Text Extraction Results:</h3>
+            <p><strong>Language:</strong> {{ result.language|upper }}</p>
+            <p><strong>Message:</strong> {{ result.message }}</p>
+            {% if result.stats.avg_confidence %}
+                <p><strong>Average Confidence:</strong> {{ result.stats.avg_confidence }}%</p>
+            {% endif %}
+        </div>
+        {% endif %}
+        
+        <a href="{% url 'pdf_pptx_to_word:upload_document' %}" class="back-link">Extract another PDF</a>
+    </div>
+</body>
+</html>

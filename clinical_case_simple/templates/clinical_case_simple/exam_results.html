@@ -1,0 +1,261 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Résultats - {{ enonce.anonce_du_sujet|truncatechars:50 }}{% endblock %}
+
+{% block extra_css %}
+<style>
+.result-card {
+    border-left: 4px solid;
+    margin-bottom: 1rem;
+    transition: all 0.3s ease;
+}
+.result-card.correct {
+    border-left-color: #198754;
+}
+.result-card.incorrect {
+    border-left-color: #dc3545;
+}
+.result-card.partial {
+    border-left-color: #ffc107;
+}
+.score-circle {
+    width: 150px;
+    height: 150px;
+    border-radius: 50%;
+    background: conic-gradient(#198754 0deg, #e9ecef 0deg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto;
+}
+.explanation-box {
+    background-color: #f8f9fa;
+    border-radius: 8px;
+    padding: 1rem;
+    margin-top: 1rem;
+    border-left: 3px solid #0d6efd;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <!-- Header -->
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <h1 class="display-5 fw-bold text-primary">Résultats de l'examen</h1>
+            <p class="lead">{{ enonce.anonce_du_sujet }}</p>
+        </div>
+        <div class="col-md-4 text-end">
+            <a href="{% url 'clinical_case_simple:exam_list' %}" class="btn btn-outline-primary">
+                <i class="fas fa-arrow-left me-2"></i>Nouvel examen
+            </a>
+        </div>
+    </div>
+
+    <!-- Score Summary -->
+    <div class="row mb-4">
+        <div class="col-lg-4 mb-3">
+            <div class="card text-center h-100 shadow-sm">
+                <div class="card-body">
+                    <div class="score-circle mb-3" style="background: conic-gradient(#198754 0deg {{ attempt.score_percentage|floatformat:0 }}deg, #e9ecef {{ attempt.score_percentage|floatformat:0 }}deg 360deg);">
+                        <div class="bg-white rounded-circle d-flex align-items-center justify-content-center" 
+                             style="width: 110px; height: 110px;">
+                            <div>
+                                <h2 class="mb-0">{{ attempt.score_percentage|floatformat:0 }}%</h2>
+                                <small class="text-muted">Score final</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-3">
+                        <div class="d-flex justify-content-around">
+                            <div>
+                                <span class="badge bg-success fs-6">{{ attempt.correct_answers }}</span>
+                                <div><small>Correctes</small></div>
+                            </div>
+                            <div>
+                                <span class="badge bg-danger fs-6">{{ attempt.incorrect_answers }}</span>
+                                <div><small>Incorrectes</small></div>
+                            </div>
+                            <div>
+                                <span class="badge bg-secondary fs-6">{{ attempt.unanswered }}</span>
+                                <div><small>Sans réponse</small></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-8 mb-3">
+            <div class="card h-100 shadow-sm">
+                <div class="card-body">
+                    <h5 class="card-title">
+                        <i class="fas fa-chart-simple me-2 text-primary"></i>Récapitulatif
+                    </h5>
+                    <div class="row mt-3">
+                        <div class="col-md-4 mb-2">
+                            <div class="border rounded p-2 text-center">
+                                <i class="fas fa-question-circle text-primary"></i>
+                                <div><strong>{{ attempt.total_questions }}</strong></div>
+                                <small>Questions totales</small>
+                            </div>
+                        </div>
+                        <div class="col-md-4 mb-2">
+                            <div class="border rounded p-2 text-center">
+                                <i class="fas fa-clock text-info"></i>
+                                <div><strong>{{ attempt.completed_at|date:"d/m/Y H:i" }}</strong></div>
+                                <small>Date de complétion</small>
+                            </div>
+                        </div>
+                        <div class="col-md-4 mb-2">
+                            <div class="border rounded p-2 text-center">
+                                <i class="fas fa-tag text-success"></i>
+                                <div><strong>{{ enonce.specialté|default:"Général" }}</strong></div>
+                                <small>Spécialité</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Questions and Answers -->
+    <h3 class="mb-3">
+        <i class="fas fa-list-check me-2 text-primary"></i>Détail des questions
+    </h3>
+    
+    {% for question in all_questions %}
+    <div class="card result-card {% if question.is_correct %}correct{% else %}incorrect{% endif %} shadow-sm mb-4">
+        <div class="card-header bg-white">
+            <div class="d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <span class="badge {% if question.is_correct %}bg-success{% else %}bg-danger{% endif %} me-2">
+                        {% if question.is_correct %}
+                        <i class="fas fa-check"></i> Correct
+                        {% else %}
+                        <i class="fas fa-times"></i> Incorrect
+                        {% endif %}
+                    </span>
+                    {{ question.question.question|truncatechars:100 }}
+                </h5>
+            </div>
+        </div>
+        <div class="card-body">
+            <!-- User answer -->
+            <div class="mb-3">
+                <strong class="text-primary">Votre réponse :</strong>
+                <div class="mt-1 p-2 bg-light rounded">
+                    {% if question.type == 'qcm' %}
+                        {% if question.user_answer %}
+                            {% for opt in question.user_answer %}
+                            <span class="badge bg-info me-1">{{ opt }}</span>
+                            {% endfor %}
+                        {% else %}
+                            <em class="text-muted">Non répondue</em>
+                        {% endif %}
+                    {% elif question.type == 'vf' %}
+                        <span class="badge {% if question.user_answer == 'Vrai' %}bg-success{% else %}bg-danger{% endif %}">
+                            {{ question.user_answer }}
+                        </span>
+                    {% else %}
+                        <pre class="mb-0" style="white-space: pre-wrap;">{{ question.user_answer|default:"Non répondue" }}</pre>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <!-- Correct answer -->
+            <div class="mb-3">
+                <strong class="text-success">Réponse correcte :</strong>
+                <div class="mt-1 p-2 bg-light rounded">
+                    {% if question.type == 'qcm' %}
+                        {% for opt in question.correct_answer %}
+                        <span class="badge bg-success me-1">{{ opt }}</span>
+                        {% endfor %}
+                    {% elif question.type == 'vf' %}
+                        <span class="badge bg-success">{{ question.correct_answer }}</span>
+                    {% else %}
+                        <pre class="mb-0" style="white-space: pre-wrap;">{{ question.correct_answer }}</pre>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <!-- Explanation -->
+            {% if question.explanation %}
+            <div class="explanation-box">
+                <strong><i class="fas fa-info-circle me-2 text-primary"></i>Explication :</strong>
+                <p class="mb-0 mt-2">{{ question.explanation }}</p>
+            </div>
+            {% endif %}
+            
+            <!-- Options for QCM -->
+            {% if question.type == 'qcm' and question.options %}
+            <details class="mt-3">
+                <summary class="text-muted" style="cursor: pointer;">
+                    <i class="fas fa-eye me-1"></i>Voir toutes les options
+                </summary>
+                <div class="mt-2 p-2 bg-light rounded">
+                    <ul class="list-unstyled mb-0">
+                        {% if question.options.0 %}<li><strong>A.</strong> {{ question.options.0 }}</li>{% endif %}
+                        {% if question.options.1 %}<li><strong>B.</strong> {{ question.options.1 }}</li>{% endif %}
+                        {% if question.options.2 %}<li><strong>C.</strong> {{ question.options.2 }}</li>{% endif %}
+                        {% if question.options.3 %}<li><strong>D.</strong> {{ question.options.3 }}</li>{% endif %}
+                        {% if question.options.4 %}<li><strong>E.</strong> {{ question.options.4 }}</li>{% endif %}
+                    </ul>
+                </div>
+            </details>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+    
+    <!-- Action buttons -->
+    <div class="text-center mt-4">
+        <a href="{% url 'clinical_case_simple:examen_start' enonce.pk %}" class="btn btn-primary btn-lg mx-2">
+            <i class="fas fa-redo me-2"></i>Recommencer l'examen
+        </a>
+        <a href="{% url 'clinical_case_simple:exam_list' %}" class="btn btn-outline-primary btn-lg mx-2">
+            <i class="fas fa-list me-2"></i>Voir tous les examens
+        </a>
+    </div>
+</div>
+
+<script>
+    // Add confetti for good scores
+    document.addEventListener('DOMContentLoaded', function() {
+        const score = {{ attempt.score_percentage|floatformat:0 }};
+        if (score >= 80) {
+            // Simple confetti effect
+            for(let i = 0; i < 50; i++) {
+                createConfetti();
+            }
+        }
+    });
+
+    function createConfetti() {
+        const colors = ['#198754', '#0d6efd', '#ffc107', '#dc3545', '#6f42c1'];
+        const confetti = document.createElement('div');
+        confetti.style.position = 'fixed';
+        confetti.style.width = '10px';
+        confetti.style.height = '10px';
+        confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+        confetti.style.left = Math.random() * window.innerWidth + 'px';
+        confetti.style.top = '-10px';
+        confetti.style.borderRadius = '50%';
+        confetti.style.pointerEvents = 'none';
+        confetti.style.zIndex = '9999';
+        document.body.appendChild(confetti);
+        
+        const animation = confetti.animate([
+            { transform: 'translateY(0) rotate(0deg)', opacity: 1 },
+            { transform: 'translateY(' + window.innerHeight + 'px) rotate(360deg)', opacity: 0 }
+        ], {
+            duration: 3000 + Math.random() * 2000,
+            easing: 'ease-out'
+        });
+        
+        animation.onfinish = () => confetti.remove();
+    }
+</script>
+{% endblock %}

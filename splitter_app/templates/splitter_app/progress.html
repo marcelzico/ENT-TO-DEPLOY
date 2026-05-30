@@ -1,0 +1,171 @@
+{% extends 'splitter_app/base.html' %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h3>Processing Large Document</h3>
+            </div>
+            <div class="card-body">
+                <div id="progressContainer">
+                    <div class="text-center py-4">
+                        <div class="spinner-border text-primary" style="width: 3rem; height: 3rem;" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                        <h4 class="mt-3" id="statusMessage">Starting processing...</h4>
+                        
+                        <div class="progress mt-4" style="height: 25px;">
+                            <div id="progressBar" class="progress-bar progress-bar-striped progress-bar-animated" 
+                                 role="progressbar" style="width: 0%">
+                                0%
+                            </div>
+                        </div>
+                        
+                        <div class="mt-3" id="progressDetails">
+                            <p class="mb-1">Processing: <span id="currentItem">-</span></p>
+                            <p>Progress: <span id="progressText">0/0</span></p>
+                        </div>
+                        
+                        <div class="alert alert-info mt-4">
+                            <i class="bi bi-info-circle"></i>
+                            This may take several minutes for large documents. You can leave this page and check back later.
+                        </div>
+                        
+                        <div class="mt-4">
+                            <a href="{% url 'splitter_app:my_documents' %}" class="btn btn-outline-secondary">
+                                <i class="bi bi-arrow-left"></i> Back to Documents
+                            </a>
+                            <button id="refreshBtn" class="btn btn-primary" onclick="checkProgress()">
+                                <i class="bi bi-arrow-clockwise"></i> Refresh Status
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="resultsContainer" style="display: none;">
+                    <div class="alert alert-success">
+                        <h4><i class="bi bi-check-circle"></i> Processing Complete!</h4>
+                        <p id="completionMessage"></p>
+                    </div>
+                    
+                    <div id="resultsList" class="mt-3"></div>
+                    
+                    <div class="mt-4">
+                        <a href="#" id="downloadAllBtn" class="btn btn-success">
+                            <i class="bi bi-download"></i> Download All Splits
+                        </a>
+                        <a href="{% url 'splitter_app:preview_split' document.id %}" class="btn btn-primary">
+                            <i class="bi bi-scissors"></i> Split Again
+                        </a>
+                    </div>
+                </div>
+                
+                <div id="errorContainer" class="alert alert-danger" style="display: none;">
+                    <h4><i class="bi bi-exclamation-triangle"></i> Processing Failed</h4>
+                    <p id="errorMessage"></p>
+                    <button class="btn btn-warning" onclick="location.reload()">
+                        <i class="bi bi-arrow-clockwise"></i> Retry
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const taskId = '{{ task_id }}';
+    const documentId = '{{ document.id }}';
+    let checkInterval;
+    
+    function checkProgress() {
+        fetch(`/check-task/${taskId}/`)
+            .then(response => response.json())
+            .then(data => {
+                console.log('Progress update:', data);
+                
+                if (data.status === 'PROGRESS') {
+                    // Update progress bar
+                    const progressPercent = (data.current / data.total) * 100;
+                    const progressBar = document.getElementById('progressBar');
+                    progressBar.style.width = `${progressPercent}%`;
+                    progressBar.textContent = `${Math.round(progressPercent)}%`;
+                    
+                    // Update status
+                    document.getElementById('statusMessage').textContent = data.status || 'Processing...';
+                    document.getElementById('currentItem').textContent = data.current_item || '-';
+                    document.getElementById('progressText').textContent = `${data.current || 0}/${data.total || 0}`;
+                    
+                } else if (data.status === 'SUCCESS') {
+                    // Processing complete
+                    clearInterval(checkInterval);
+                    showResults(data.result);
+                    
+                } else if (data.status === 'FAILURE') {
+                    // Processing failed
+                    clearInterval(checkInterval);
+                    showError(data.error || 'Unknown error occurred');
+                }
+            })
+            .catch(error => {
+                console.error('Error checking progress:', error);
+            });
+    }
+    
+    function showResults(result) {
+        document.getElementById('progressContainer').style.display = 'none';
+        document.getElementById('resultsContainer').style.display = 'block';
+        
+        document.getElementById('completionMessage').textContent = 
+            result.message || 'Document processing completed successfully.';
+        
+        // Build results list
+        if (result.split_ids && result.split_ids.length > 0) {
+            const resultsList = document.getElementById('resultsList');
+            resultsList.innerHTML = `
+                <h5>Generated Splits:</h5>
+                <div class="list-group">
+                    ${result.split_ids.map((id, index) => `
+                        <div class="list-group-item">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <h6 class="mb-1">Split ${index + 1}</h6>
+                                    <small class="text-muted">ID: ${id}</small>
+                                </div>
+                                <a href="/download/${id}/" class="btn btn-sm btn-outline-primary">
+                                    <i class="bi bi-download"></i> Download
+                                </a>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+            
+            // Update download all button
+            document.getElementById('downloadAllBtn').href = 
+                `/download-zip/${result.session_id}/`;
+        }
+    }
+    
+    function showError(message) {
+        document.getElementById('progressContainer').style.display = 'none';
+        document.getElementById('errorContainer').style.display = 'block';
+        document.getElementById('errorMessage').textContent = message;
+    }
+    
+    // Start checking progress
+    document.addEventListener('DOMContentLoaded', function() {
+        checkProgress(); // Check immediately
+        checkInterval = setInterval(checkProgress, 3000); // Check every 3 seconds
+        
+        // Auto-refresh every 30 seconds
+        setInterval(() => {
+            if (document.getElementById('progressContainer').style.display !== 'none') {
+                checkProgress();
+            }
+        }, 30000);
+    });
+</script>
+{% endblock %}

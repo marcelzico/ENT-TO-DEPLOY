@@ -1,0 +1,538 @@
+{% extends 'journal/base_journal.html' %}
+{% load static %}
+
+{% block title %}Mes compétences cliniques{% endblock %}
+
+{% block journal_content %}
+<div class="row">
+    <div class="col-12 mb-4">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div>
+                <h1><i class="fas fa-chart-line me-2 text-dark"></i>Compétences cliniques</h1>
+                <p class="text-muted">Suivez votre progression dans les compétences médicales</p>
+            </div>
+            <button type="button" class="btn btn-dark" data-bs-toggle="modal" data-bs-target="#addSkillModal">
+                <i class="fas fa-plus me-1"></i> Nouvelle compétence
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Messages -->
+{% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-{{ message.tags }} alert-dismissible fade show">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    {% endfor %}
+{% endif %}
+
+<!-- Statistiques -->
+<div class="row mb-4">
+    <div class="col-md-3 mb-3">
+        <div class="card bg-primary text-white shadow-sm stat-card">
+            <div class="card-body text-center">
+                <h2 class="mb-0">{{ skills.count }}</h2>
+                <p class="mb-0">Compétences totales</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card bg-success text-white shadow-sm stat-card">
+            <div class="card-body text-center">
+                <h2 class="mb-0">{{ total_practices }}</h2>
+                <p class="mb-0">Pratiques totales</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card bg-info text-white shadow-sm stat-card">
+            <div class="card-body text-center">
+                <h2 class="mb-0">{{ mastered_count }}</h2>
+                <p class="mb-0">Niveau 4+ (Autonome)</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card bg-warning text-dark shadow-sm stat-card">
+            <div class="card-body text-center">
+                <h2 class="mb-0">{{ recent_practices_count }}</h2>
+                <p class="mb-0">Pratiquées ce mois</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Compétences par catégorie -->
+<div class="card shadow-sm mb-4">
+    <div class="card-header bg-white">
+        <h5 class="mb-0"><i class="fas fa-folder-open me-2"></i>Progression par catégorie</h5>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            {% for stat in stats_by_category %}
+            <div class="col-md-6 mb-3">
+                <div class="d-flex justify-content-between mb-1">
+                    <span><strong>{{ stat.get_category_display }}</strong></span>
+                    <span>{{ stat.count }} compétence(s)</span>
+                </div>
+                <div class="progress" style="height: 25px;">
+                    {% widthratio stat.count skills.count 100 as percentage %}
+                    <div class="progress-bar bg-info" role="progressbar" style="width: {{ percentage }}%">
+                        Niveau moyen: {{ stat.avg_level|floatformat:1 }}/5
+                    </div>
+                </div>
+                <small class="text-muted">Total pratiques: {{ stat.total_performed }}x</small>
+            </div>
+            {% empty %}
+            <div class="col-12">
+                <p class="text-muted text-center">Aucune compétence enregistrée</p>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<!-- Liste des compétences -->
+<div class="card shadow-sm">
+    <div class="card-header bg-white">
+        <h5 class="mb-0"><i class="fas fa-list me-2"></i>Toutes mes compétences</h5>
+    </div>
+    <div class="card-body p-0">
+        {% if skills %}
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Compétence</th>
+                        <th>Catégorie</th>
+                        <th>Niveau</th>
+                        <th>Pratiques</th>
+                        <th>Dernière pratique</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for skill in skills %}
+                    <tr>
+                        <td>
+                            <strong>{{ skill.skill_name }}</strong>
+                            {% if skill.notes %}
+                            <br><small class="text-muted">{{ skill.notes|truncatechars:50 }}</small>
+                            {% endif %}
+                        </td>
+                        <td>{{ skill.get_category_display }}</td>
+                        <td>
+                            <div class="d-flex align-items-center">
+                                <span class="me-2">{{ skill.entrustability_level }}/5</span>
+                                <div class="progress flex-grow-1" style="height: 6px; width: 100px;">
+                                    {% widthratio skill.entrustability_level 5 100 as level_width %}
+                                    <div class="progress-bar {% if skill.entrustability_level >= 4 %}bg-success
+                                                          {% elif skill.entrustability_level >= 3 %}bg-info
+                                                          {% elif skill.entrustability_level >= 2 %}bg-warning
+                                                          {% else %}bg-secondary{% endif %}" 
+                                         role="progressbar" style="width: {{ level_width }}%"></div>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="badge bg-secondary">{{ skill.times_performed }}x</span>
+                            <button class="btn btn-sm btn-outline-success ms-2 increment-skill" 
+                                    data-skill-id="{{ skill.id }}"
+                                    data-skill-name="{{ skill.skill_name }}">
+                                <i class="fas fa-plus"></i>
+                            </button>
+                        </td>
+                        <td>{{ skill.last_performed|date:"d/m/Y"|default:"Jamais" }}</td>
+                        <td>
+                            <div class="btn-group btn-group-sm">
+                                <button type="button" class="btn btn-outline-info" 
+                                        data-bs-toggle="modal" 
+                                        data-bs-target="#viewSkillModal{{ skill.id }}">
+                                    <i class="fas fa-eye"></i>
+                                </button>
+                                <button type="button" class="btn btn-outline-primary" 
+                                        data-bs-toggle="modal" 
+                                        data-bs-target="#editSkillModal{{ skill.id }}">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button type="button" class="btn btn-outline-danger" 
+                                        data-bs-toggle="modal" 
+                                        data-bs-target="#deleteSkillModal{{ skill.id }}">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-5">
+            <i class="fas fa-chart-line fa-4x text-muted mb-3"></i>
+            <h4>Aucune compétence enregistrée</h4>
+            <p class="text-muted">Commencez à suivre vos compétences cliniques</p>
+            <button type="button" class="btn btn-dark" data-bs-toggle="modal" data-bs-target="#addSkillModal">
+                <i class="fas fa-plus me-1"></i> Ajouter une compétence
+            </button>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- ==================== MODAL AJOUTER COMPÉTENCE ==================== -->
+<div class="modal fade" id="addSkillModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-dark text-white">
+                <h5 class="modal-title"><i class="fas fa-plus-circle me-2"></i>Ajouter une compétence clinique</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" action="{% url 'journal:clinical_skill_create' %}">
+                <div class="modal-body">
+                    {% csrf_token %}
+                    
+                    <div class="alert alert-info mb-3">
+                        <i class="fas fa-info-circle me-2"></i>
+                        <strong>À quoi servent les compétences cliniques?</strong><br>
+                        Suivez votre progression dans les gestes et aptitudes médicales. 
+                        Chaque fois que vous pratiquez une compétence, incrémentez son compteur!
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Nom de la compétence</label>
+                        <input type="text" name="skill_name" class="form-control" required 
+                               placeholder="Ex: Ponction veineuse, ECG, Suturation">
+                        <small class="text-muted">Nom précis de la compétence médicale</small>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Catégorie</label>
+                        <select name="category" class="form-select" required>
+                            <option value="">Sélectionner une catégorie</option>
+                            <option value="histoire">📝 Maîtrise de l'interrogatoire</option>
+                            <option value="examen_physique">🩺 Examen physique</option>
+                            <option value="procedure">⚕️ Procédure/acte médical</option>
+                            <option value="imagerie">📷 Interprétation d'imagerie</option>
+                            <option value="laboratoire">🔬 Interprétation de bilan biologique</option>
+                            <option value="communication">💬 Communication</option>
+                            <option value="management">📋 Gestion des documents</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Niveau d'autonomie</label>
+                        <select name="entrustability_level" class="form-select" required>
+                            <option value="">Sélectionner un niveau</option>
+                            <option value="1">👀 Niveau 1 : Observateur uniquement</option>
+                            <option value="2">🤝 Niveau 2 : Assistant</option>
+                            <option value="3">👨‍⚕️ Niveau 3 : Réalisation sous supervision</option>
+                            <option value="4">💪 Niveau 4 : Réalisation autonome</option>
+                            <option value="5">🎓 Niveau 5 : Capacité à enseigner</option>
+                        </select>
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Nombre de pratiques</label>
+                            <input type="number" name="times_performed" class="form-control" min="0" value="0">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Dernière pratique</label>
+                            <input type="date" name="last_performed" class="form-control">
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Notes (optionnel)</label>
+                        <textarea name="notes" rows="3" class="form-control" 
+                                  placeholder="Ex: Points d'amélioration, conseils reçus..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                    <button type="submit" class="btn btn-dark">Ajouter</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== MODALS VOIR DÉTAIL COMPÉTENCE ==================== -->
+{% for skill in skills %}
+<div class="modal fade" id="viewSkillModal{{ skill.id }}" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-info text-white">
+                <h5 class="modal-title"><i class="fas fa-chart-line me-2"></i>Détail de la compétence</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="card mb-3">
+                            <div class="card-header bg-light">
+                                <strong><i class="fas fa-info-circle me-1"></i> Informations générales</strong>
+                            </div>
+                            <div class="card-body">
+                                <p><strong>Compétence:</strong> {{ skill.skill_name }}</p>
+                                <p><strong>Catégorie:</strong> {{ skill.get_category_display }}</p>
+                                <p><strong>Niveau actuel:</strong> 
+                                    <span class="badge {% if skill.entrustability_level >= 4 %}bg-success
+                                                      {% elif skill.entrustability_level >= 3 %}bg-info
+                                                      {% elif skill.entrustability_level >= 2 %}bg-warning
+                                                      {% else %}bg-secondary{% endif %}">
+                                        {{ skill.get_entrustability_level_display }}
+                                    </span>
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card mb-3">
+                            <div class="card-header bg-light">
+                                <strong><i class="fas fa-chart-simple me-1"></i> Statistiques</strong>
+                            </div>
+                            <div class="card-body">
+                                <p><strong>Nombre de pratiques:</strong> {{ skill.times_performed }}x</p>
+                                <p><strong>Dernière pratique:</strong> {{ skill.last_performed|date:"l d F Y"|default:"Jamais" }}</p>
+                                <div class="mt-2">
+                                    <div class="d-flex justify-content-between">
+                                        <small>Progression:</small>
+                                        <small>{{ skill.entrustability_level }}/5</small>
+                                    </div>
+                                    <div class="progress" style="height: 10px;">
+                                        {% widthratio skill.entrustability_level 5 100 as level_width %}
+                                        <div class="progress-bar bg-success" role="progressbar" 
+                                             style="width: {{ level_width }}%"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                {% if skill.notes %}
+                <div class="card mb-3">
+                    <div class="card-header bg-light">
+                        <strong><i class="fas fa-pencil-alt me-1"></i> Notes</strong>
+                    </div>
+                    <div class="card-body">
+                        <p class="text-muted">{{ skill.notes|linebreaks }}</p>
+                    </div>
+                </div>
+                {% endif %}
+                
+                <div class="card mb-3">
+                    <div class="card-header bg-light">
+                        <strong><i class="fas fa-graduation-cap me-1"></i> Objectifs de progression</strong>
+                    </div>
+                    <div class="card-body">
+                        {% if skill.entrustability_level < 3 %}
+                        <div class="alert alert-warning">
+                            <i class="fas fa-exclamation-triangle me-2"></i>
+                            <strong>Objectif:</strong> Pratiquer régulièrement pour atteindre le niveau 3 (Réalisation sous supervision)
+                        </div>
+                        {% elif skill.entrustability_level < 4 %}
+                        <div class="alert alert-info">
+                            <i class="fas fa-info-circle me-2"></i>
+                            <strong>Objectif:</strong> Continuer la pratique pour atteindre l'autonomie (niveau 4)
+                        </div>
+                        {% elif skill.entrustability_level < 5 %}
+                        <div class="alert alert-success">
+                            <i class="fas fa-check-circle me-2"></i>
+                            <strong>Objectif:</strong> Vous maîtrisez cette compétence! Pouvez-vous l'enseigner à d'autres? (niveau 5)
+                        </div>
+                        {% else %}
+                        <div class="alert alert-success">
+                            <i class="fas fa-trophy me-2"></i>
+                            <strong>Félicitations!</strong> Vous avez atteint le niveau expert pour cette compétence!
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fermer</button>
+                <button type="button" class="btn btn-primary increment-from-modal" 
+                        data-skill-id="{{ skill.id }}"
+                        data-skill-name="{{ skill.skill_name }}"
+                        data-bs-dismiss="modal">
+                    <i class="fas fa-plus me-1"></i> Enregistrer une pratique
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== MODAL MODIFIER COMPÉTENCE ==================== -->
+<div class="modal fade" id="editSkillModal{{ skill.id }}" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title"><i class="fas fa-edit me-2"></i>Modifier la compétence</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" action="{% url 'journal:clinical_skill_edit' skill.pk %}">
+                <div class="modal-body">
+                    {% csrf_token %}
+                    
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Nom de la compétence</label>
+                        <input type="text" name="skill_name" class="form-control" required value="{{ skill.skill_name }}">
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Catégorie</label>
+                        <select name="category" class="form-select" required>
+                            <option value="histoire" {% if skill.category == 'histoire' %}selected{% endif %}>📝 Maîtrise de l'interrogatoire</option>
+                            <option value="examen_physique" {% if skill.category == 'examen_physique' %}selected{% endif %}>🩺 Examen physique</option>
+                            <option value="procedure" {% if skill.category == 'procedure' %}selected{% endif %}>⚕️ Procédure/acte médical</option>
+                            <option value="imagerie" {% if skill.category == 'imagerie' %}selected{% endif %}>📷 Interprétation d'imagerie</option>
+                            <option value="laboratoire" {% if skill.category == 'laboratoire' %}selected{% endif %}>🔬 Interprétation de bilan</option>
+                            <option value="communication" {% if skill.category == 'communication' %}selected{% endif %}>💬 Communication</option>
+                            <option value="management" {% if skill.category == 'management' %}selected{% endif %}>📋 Gestion des documents</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Niveau d'autonomie</label>
+                        <select name="entrustability_level" class="form-select" required>
+                            <option value="1" {% if skill.entrustability_level == 1 %}selected{% endif %}>👀 Niveau 1 : Observateur uniquement</option>
+                            <option value="2" {% if skill.entrustability_level == 2 %}selected{% endif %}>🤝 Niveau 2 : Assistant</option>
+                            <option value="3" {% if skill.entrustability_level == 3 %}selected{% endif %}>👨‍⚕️ Niveau 3 : Réalisation sous supervision</option>
+                            <option value="4" {% if skill.entrustability_level == 4 %}selected{% endif %}>💪 Niveau 4 : Réalisation autonome</option>
+                            <option value="5" {% if skill.entrustability_level == 5 %}selected{% endif %}>🎓 Niveau 5 : Capacité à enseigner</option>
+                        </select>
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Nombre de pratiques</label>
+                            <input type="number" name="times_performed" class="form-control" min="0" value="{{ skill.times_performed }}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Dernière pratique</label>
+                            <input type="date" name="last_performed" class="form-control" value="{{ skill.last_performed|date:'Y-m-d' }}">
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Notes</label>
+                        <textarea name="notes" rows="3" class="form-control">{{ skill.notes }}</textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                    <button type="submit" class="btn btn-primary">Enregistrer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== MODAL SUPPRIMER COMPÉTENCE ==================== -->
+<div class="modal fade" id="deleteSkillModal{{ skill.id }}" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title"><i class="fas fa-exclamation-triangle me-2"></i>Confirmer la suppression</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-center">
+                <i class="fas fa-trash-alt fa-4x text-danger mb-3"></i>
+                <h5>Êtes-vous sûr de vouloir supprimer cette compétence ?</h5>
+                <p class="text-muted">
+                    <strong>{{ skill.skill_name }}</strong><br>
+                    {{ skill.times_performed }} pratique(s) enregistrée(s)
+                </p>
+                <p class="text-danger small">
+                    <i class="fas fa-ban me-1"></i>Cette action est irréversible.
+                </p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                <form method="post" action="{% url 'journal:clinical_skill_delete' skill.pk %}" style="display: inline;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger">Oui, supprimer</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endfor %}
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Incrémenter le compteur de compétence via AJAX
+    function incrementSkill(skillId, skillName) {
+        fetch(`/journal/skill/${skillId}/increment/`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': getCookie('csrftoken'),
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                location.reload(); // Recharger pour mettre à jour toutes les stats
+            } else {
+                showNotification('Erreur lors de l\'enregistrement', 'danger');
+            }
+        });
+    }
+    
+    // Boutons d'incrémentation dans le tableau
+    const incrementButtons = document.querySelectorAll('.increment-skill');
+    incrementButtons.forEach(button => {
+        button.addEventListener('click', function(e) {
+            e.preventDefault();
+            const skillId = this.dataset.skillId;
+            const skillName = this.dataset.skillName;
+            incrementSkill(skillId, skillName);
+        });
+    });
+    
+    // Boutons d'incrémentation dans les modals
+    const modalIncrementButtons = document.querySelectorAll('.increment-from-modal');
+    modalIncrementButtons.forEach(button => {
+        button.addEventListener('click', function() {
+            const skillId = this.dataset.skillId;
+            const skillName = this.dataset.skillName;
+            incrementSkill(skillId, skillName);
+        });
+    });
+});
+
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+
+function showNotification(message, type) {
+    const alertDiv = document.createElement('div');
+    alertDiv.className = `alert alert-${type} alert-dismissible fade show position-fixed top-0 end-0 m-3`;
+    alertDiv.style.zIndex = '9999';
+    alertDiv.style.minWidth = '300px';
+    alertDiv.innerHTML = `
+        ${message}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    `;
+    document.body.appendChild(alertDiv);
+    setTimeout(() => alertDiv.remove(), 3000);
+}
+</script>
+{% endblock %}

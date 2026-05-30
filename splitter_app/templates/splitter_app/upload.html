@@ -1,0 +1,33 @@
+{% extends 'splitter_app/base.html' %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h3>Upload Document</h3>
+            </div>
+            <div class="card-body">
+                <form method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    
+                    <div class="mb-3">
+                        <label for="{{ form.original_file.id_for_label }}" class="form-label">
+                            Select Document (PDF, Word, PowerPoint)
+                        </label>
+                        {{ form.original_file }}
+                        {% if form.original_file.errors %}
+                            <div class="text-danger">{{ form.original_file.errors }}</div>
+                        {% endif %}
+                        <div class="form-text">
+                            Maximum file size: 10MB. Supported formats: PDF, DOCX, PPTX
+                        </div>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary">Upload and Preview</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

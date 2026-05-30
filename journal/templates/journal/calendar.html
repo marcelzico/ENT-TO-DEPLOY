@@ -1,0 +1,321 @@
+{% extends 'journal/base_journal.html' %}
+{% load static %}
+
+{% block title %}Calendrier - {{ current_date|date:"F Y" }}{% endblock %}
+
+{% block journal_content %}
+<div class="row">
+    <div class="col-12">
+        <div class="card shadow-sm">
+            <div class="card-header bg-white">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+                    <h2 class="mb-0">
+                        <i class="fas fa-calendar-alt me-2 text-primary"></i>Calendrier
+                    </h2>
+                    <a href="{% url 'journal:entry_create' %}" class="btn btn-primary">
+                        <i class="fas fa-plus me-1"></i>Nouvelle entrée
+                    </a>
+                </div>
+            </div>
+            <div class="card-body">
+                <!-- Navigation -->
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <a href="?date={{ prev_month|date:'Y-m-d' }}" class="btn btn-outline-secondary">
+                        <i class="fas fa-chevron-left me-1"></i> {{ prev_month|date:"F Y" }}
+                    </a>
+                    <h3 class="mb-0">{{ current_date|date:"F Y" }}</h3>
+                    <a href="?date={{ next_month|date:'Y-m-d' }}" class="btn btn-outline-secondary">
+                        {{ next_month|date:"F Y" }} <i class="fas fa-chevron-right ms-1"></i>
+                    </a>
+                </div>
+                
+                <!-- Calendrier -->
+                <div class="calendar-grid">
+                    <style>
+                        .calendar-grid {
+                            display: grid;
+                            grid-template-columns: repeat(7, 1fr);
+                            gap: 8px;
+                            background-color: transparent;
+                        }
+                        .calendar-weekday {
+                            {% comment %} background-color: #f8f9fa; {% endcomment %}
+                            padding: 12px;
+                            text-align: center;
+                            font-weight: bold;
+                            border-radius: 8px;
+                            font-size: 0.9rem;
+                        }
+                        .calendar-day {
+                            {% comment %} background-color: white; {% endcomment %}
+                            min-height: 120px;
+                            padding: 10px;
+                            border-radius: 8px;
+                            border: 1px solid #e9ecef;
+                            position: relative;
+                            transition: all 0.2s;
+                        }
+                        .calendar-day:hover {
+                            transform: translateY(-2px);
+                            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+                        }
+                        .calendar-day.today {
+                            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                            color: white;
+                            border: none;
+                        }
+                        .calendar-day.today .day-number {
+                            color: white;
+                        }
+                        .calendar-day.today .text-muted {
+                            color: rgba(255,255,255,0.8) !important;
+                        }
+                        .calendar-day.other-month {
+                            {% comment %} background-color: #f8f9fa; {% endcomment %}
+                            opacity: 0.6;
+                        }
+                        .day-number {
+                            font-size: 1.2rem;
+                            font-weight: 600;
+                            margin-bottom: 8px;
+                            color: #495057;
+                        }
+                        .entry-card {
+                            {% comment %} background-color: #f8f9fa; {% endcomment %}
+                            border-radius: 6px;
+                            padding: 6px 8px;
+                            margin-top: 8px;
+                            cursor: pointer;
+                            transition: all 0.2s;
+                            text-decoration: none;
+                            display: block;
+                        }
+                        .entry-card:hover {
+                            {% comment %} background-color: #e9ecef; {% endcomment %}
+                            transform: translateX(2px);
+                        }
+                        .entry-badge {
+                            display: inline-block;
+                            padding: 2px 6px;
+                            border-radius: 4px;
+                            font-size: 0.7rem;
+                            font-weight: 600;
+                            margin-bottom: 4px;
+                        }
+                        .badge-clinical {
+                            background-color: #ff6b35;
+                            color: white;
+                        }
+                        .badge-study {
+                            background-color: #2196f3;
+                            color: white;
+                        }
+                        .badge-mixed {
+                            background-color: #9c27b0;
+                            color: white;
+                        }
+                        .add-link {
+                            display: inline-block;
+                            margin-top: 8px;
+                            font-size: 0.8rem;
+                            text-decoration: none;
+                            color: #6c757d;
+                            transition: all 0.2s;
+                        }
+                        .add-link:hover {
+                            color: #28a745;
+                            transform: scale(1.05);
+                        }
+                        .mood-stars {
+                            font-size: 0.7rem;
+                            margin-top: 4px;
+                        }
+                        @media (max-width: 768px) {
+                            .calendar-day {
+                                min-height: 80px;
+                                padding: 6px;
+                            }
+                            .day-number {
+                                font-size: 0.9rem;
+                            }
+                            .entry-card {
+                                padding: 3px 5px;
+                            }
+                            .entry-badge {
+                                font-size: 0.6rem;
+                                padding: 1px 4px;
+                            }
+                            .add-link {
+                                font-size: 0.7rem;
+                            }
+                        }
+                    </style>
+                    
+                    <!-- Jours de la semaine -->
+                    <div class="calendar-weekday">Lundi</div>
+                    <div class="calendar-weekday">Mardi</div>
+                    <div class="calendar-weekday">Mercredi</div>
+                    <div class="calendar-weekday">Jeudi</div>
+                    <div class="calendar-weekday">Vendredi</div>
+                    <div class="calendar-weekday">Samedi</div>
+                    <div class="calendar-weekday">Dimanche</div>
+                    
+                    <!-- Jours du mois -->
+                    {% for week in calendar_data %}
+                        {% for day_data in week %}
+                            {% if day_data %}
+                            <div class="calendar-day {% if day_data.is_today %}today{% endif %} {% if not day_data.is_today and day_data.is_past %}past{% endif %}">
+                                <div class="day-number">{{ day_data.day }}</div>
+                                
+                                {% if day_data.has_entry %}
+                                    <!-- Jour avec entrée existante -->
+                                    <a href="{% url 'journal:entry_detail' day_data.date %}" class="entry-card">
+                                        <div class="entry-badge {% if day_data.day_type == 'clinical' %}badge-clinical
+                                                              {% elif day_data.day_type == 'study' %}badge-study
+                                                              {% else %}badge-mixed{% endif %}">
+                                            {% if day_data.day_type == 'clinical' %}🏥 Stage
+                                            {% elif day_data.day_type == 'study' %}📚 Étude
+                                            {% else %}📚🏥 Mixte{% endif %}
+                                        </div>
+                                        {% if day_data.mood %}
+                                        <div class="mood-stars">
+                                            {% for i in "12345"|make_list %}
+                                                {% if forloop.counter <= day_data.mood %}⭐{% else %}☆{% endif %}
+                                            {% endfor %}
+                                        </div>
+                                        {% endif %}
+                                        <small class="text-muted">Cliquez pour voir</small>
+                                    </a>
+                                {% else %}
+                                    <!-- Jour sans entrée -->
+                                    <div class="text-center">
+                                        <a href="{% url 'journal:entry_create' %}?date={{ day_data.date|date:'Y-m-d' }}" 
+                                           class="add-link">
+                                            <i class="fas fa-plus-circle"></i> Ajouter
+                                        </a>
+                                    </div>
+                                    {% if day_data.is_today %}
+                                    <div class="text-center mt-2">
+                                        <small class="text-white-50">Aujourd'hui</small>
+                                    </div>
+                                    {% endif %}
+                                {% endif %}
+                            </div>
+                            {% else %}
+                            <div class="calendar-day other-month" style="background-color: transparent; border: none;"></div>
+                            {% endif %}
+                        {% endfor %}
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        
+        <!-- Légende -->
+        <div class="card shadow-sm mt-4">
+            <div class="card-body">
+                <h6 class="mb-3"><i class="fas fa-info-circle me-2"></i>Légende</h6>
+                <div class="d-flex flex-wrap gap-4">
+                    <div class="d-flex align-items-center">
+                        <div class="entry-badge badge-clinical me-2">🏥 Stage</div>
+                        <span class="text-muted">Journée de stage clinique</span>
+                    </div>
+                    <div class="d-flex align-items-center">
+                        <div class="entry-badge badge-study me-2">📚 Étude</div>
+                        <span class="text-muted">Journée d'étude</span>
+                    </div>
+                    <div class="d-flex align-items-center">
+                        <div class="entry-badge badge-mixed me-2">📚🏥 Mixte</div>
+                        <span class="text-muted">Journée mixte</span>
+                    </div>
+                    <div class="d-flex align-items-center">
+                        <i class="fas fa-plus-circle text-success me-2"></i>
+                        <span class="text-muted">Jour sans entrée (cliquez pour ajouter)</span>
+                    </div>
+                    <div class="d-flex align-items-center">
+                        <div class="bg-gradient rounded px-2 py-1 me-2" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);"></div>
+                        <span class="text-muted">Aujourd'hui</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Résumé du mois -->
+        <div class="card shadow-sm mt-4">
+            <div class="card-header bg-white">
+                <h5 class="mb-0"><i class="fas fa-chart-line me-2"></i>Résumé du mois</h5>
+            </div>
+            <div class="card-body">
+                <div class="row text-center">
+                    <div class="col-md-3 mb-3">
+                        <div class="border rounded p-3">
+                            <div class="text-muted">Total entrées</div>
+                            <h3 class="mb-0">{{ month_stats.total }}</h3>
+                        </div>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <div class="border rounded p-3">
+                            <div class="text-muted">Jours cliniques</div>
+                            <h3 class="mb-0 text-danger">{{ month_stats.clinical }}</h3>
+                        </div>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <div class="border rounded p-3">
+                            <div class="text-muted">Jours d'étude</div>
+                            <h3 class="mb-0 text-primary">{{ month_stats.study }}</h3>
+                        </div>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <div class="border rounded p-3">
+                            <div class="text-muted">Humeur moyenne</div>
+                            <h3 class="mb-0">
+                                {% if month_stats.avg_mood %}
+                                    {% for i in "12345"|make_list %}
+                                        {% if forloop.counter <= month_stats.avg_mood|floatformat:"0" %}⭐{% endif %}
+                                    {% endfor %}
+                                    ({{ month_stats.avg_mood|floatformat:1 }}/5)
+                                {% else %}—{% endif %}
+                            </h3>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Barre de progression du mois -->
+                <div class="mt-3">
+                    <div class="d-flex justify-content-between mb-1">
+                        <small>Entrées ce mois-ci</small>
+                        <small>{{ month_stats.total }}/{{ calendar_data|length|add:"-5" }}</small>
+                    </div>
+                    <div class="progress" style="height: 10px;">
+                        {% widthratio month_stats.total calendar_data|length|add:"-5" 100 as month_progress %}
+                        <div class="progress-bar bg-success" role="progressbar" 
+                             style="width: {{ month_progress }}%"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Citation motivante -->
+        <div class="card shadow-sm mt-4 bg-gradient-primary text-white">
+            <div class="card-body text-center">
+                <i class="fas fa-quote-left me-2"></i>
+                {% if month_stats.total == 0 %}
+                    Chaque grand voyage commence par un premier pas. Créez votre première entrée aujourd'hui!
+                {% elif month_stats.total < 5 %}
+                    Continuez votre élan! Chaque jour est une opportunité d'apprendre.
+                {% elif month_stats.total < 15 %}
+                    Excellent travail! Votre régularité est impressionnante.
+                {% else %}
+                    Remarquable! Vous êtes sur la voie de l'excellence médicale.
+                {% endif %}
+                <i class="fas fa-quote-right ms-2"></i>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.bg-gradient-primary {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+</style>
+{% endblock %}

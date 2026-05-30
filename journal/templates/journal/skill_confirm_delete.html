@@ -1,0 +1,39 @@
+{% extends 'journal/base_journal.html' %}
+{% load static %}
+
+{% block title %}Supprimer - {{ skill.skill_name }}{% endblock %}
+
+{% block journal_content %}
+<div class="row">
+    <div class="col-md-6 mx-auto">
+        <div class="card shadow">
+            <div class="card-header bg-danger text-white">
+                <h4 class="mb-0"><i class="fas fa-exclamation-triangle me-2"></i>Confirmer la suppression</h4>
+            </div>
+            <div class="card-body text-center">
+                <i class="fas fa-trash-alt fa-4x text-danger mb-3"></i>
+                <h5>Êtes-vous sûr de vouloir supprimer cette compétence ?</h5>
+                <p class="text-muted">
+                    <strong>Compétence:</strong> {{ skill.skill_name }}<br>
+                    <strong>Catégorie:</strong> {{ skill.get_category_display }}<br>
+                    <strong>Pratiques:</strong> {{ skill.times_performed }} fois
+                </p>
+                <p class="text-danger small">
+                    <i class="fas fa-ban me-1"></i>Cette action est irréversible.
+                </p>
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-center">
+                        <button type="submit" class="btn btn-danger">
+                            <i class="fas fa-trash me-1"></i>Oui, supprimer
+                        </button>
+                        <a href="{% url 'journal:clinical_skill_list' %}" class="btn btn-secondary">
+                            <i class="fas fa-times me-1"></i>Annuler
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

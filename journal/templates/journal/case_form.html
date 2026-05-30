@@ -1,0 +1,91 @@
+{% extends 'journal/base_journal.html' %}
+{% load static %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block journal_content %}
+<div class="container">
+    <div class="row">
+        <div class="col-md-8 mx-auto">
+            <div class="card shadow">
+                <div class="card-header bg-dark text-white">
+                    <h3 class="mb-0">{{ title }}</h3>
+                </div>
+                <div class="card-body">
+                    {% comment %} <div class="alert alert-info">
+                        <i class="fas fa-info-circle me-2"></i>
+                        <strong>À quoi servent les compétences cliniques?</strong><br>
+                        Suivez votre progression dans les gestes et aptitudes médicales. 
+                        Chaque fois que vous pratiquez une compétence, incrémentez son compteur!
+                    </div> {% endcomment %}
+                    
+                    <form method="post">
+                        {% csrf_token %}
+
+                        <div class="md-3">
+                            <label class="form-label">Complexité</label>
+                            {{ form.complexity }}
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Sexe du patient</label>
+                            {{ form.patient_gender }}
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Age</label>
+                            {{ form.patient_age }}
+                        </div>
+                        
+                        <div class="md-3">
+                            <label class="form-label">Motif de consultation/hospitalisation</label>
+                            {{ form.chief_complaint }}
+                        </div>
+
+                        <div class="md-3">
+                            <label class="form-label">Histoire de la maladie</label>
+                            {{ form.history }}
+                        </div>
+                        <div class="md-3">
+                            <label class="form-label">Examen physique</label>
+                            {{ form.physical_findings }}
+                        </div>
+                        <div class="md-3">
+                            <label class="form-label">Hypothèses diagnostiques</label>
+                            {{ form.differential_diagnosis }}
+                        </div>
+                        <div class="md-3">
+                            <label class="form-label">Examens paracliniques avec résultats si existent</label>
+                            {{ form.investigations }}
+                        </div>
+    
+                        <div class="md-3">
+                            <label class="form-label">Diagnostic final</label>
+                            {{ form.final_diagnosis }}
+                        </div>
+                        <div class="md-3">
+                            <label class="form-label">Traitments</label>
+                            {{ form.treatement }}
+                        </div>
+                        <div class="md-3">
+                            <label class="form-label">Les points étudies</label>
+                            {{ form.learning_points }}
+                        </div>
+                        <div class="md-3">
+                            <label class="form-label">Ce que je dois changer</label>
+                            {{ form.would_change }}
+                        </div>
+                        
+                        <div class="d-grid gap-2 mt-4">
+                            <button type="submit" class="btn btn-dark btn-lg btn-primary">
+                                <i class="fas fa-save me-2"></i>Enregistrer
+                            </button>
+                            <a href="{% url 'journal:study_dashboard' %}" class="btn btn-secondary">Annuler</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

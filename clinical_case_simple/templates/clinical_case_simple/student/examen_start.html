@@ -1,0 +1,153 @@
+{% extends 'base.html' %}
+
+{% block title %}Examen - {{ enonce.id }}{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-8 mx-auto">
+        <!-- Exam Header -->
+        <div class="card mb-4">
+            <div class="card-header bg-primary text-white">
+                <h3 class="mb-0">
+                    <i class="bi bi-clipboard-check"></i> Examen du Cas Clinique #{{ enonce.id }}
+                </h3>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-8">
+                        <h5 class="card-title">{{ enonce.niveau_cible }}</h5>
+                        <p class="card-text">{{ enonce.anonce_du_sujet|truncatewords:50 }}</p>
+                        
+                        <div class="mt-3">
+                            {% if enonce.specialté %}
+                            <span class="badge bg-secondary me-2">
+                                <i class="bi bi-tag"></i> {{ enonce.specialté }}
+                            </span>
+                            {% endif %}
+                            <small class="text-muted">
+                                <i class="bi bi-calendar"></i> {{ enonce.crée_le|date:"d/m/Y" }}
+                            </small>
+                        </div>
+                    </div>
+                    <div class="col-md-4 text-center">
+                        <div class="display-6 text-primary">{{ total_questions }}</div>
+                        <p class="text-muted">Questions</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Exam Instructions -->
+        <div class="card mb-4">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0">
+                    <i class="bi bi-info-circle"></i> Instructions pour l'examen
+                </h5>
+            </div>
+            <div class="card-body">
+                <ol class="mb-4">
+                    <li>Cet examen évalue votre compréhension du cas clinique présenté</li>
+                    <li>L'examen contient {{ total_questions }} questions de différents types</li>
+                    <li>Prenez votre temps pour lire attentivement chaque question</li>
+                    <li>Vous pouvez modifier vos réponses avant de soumettre</li>
+                    <li>À la fin, vous recevrez une correction détaillée</li>
+                </ol>
+                
+                <div class="row mb-4">
+                    <div class="col-md-4">
+                        <div class="card text-center h-100">
+                            <div class="card-body">
+                                <i class="bi bi-question-circle text-primary display-6 mb-3"></i>
+                                <h6>Questions/Réponses</h6>
+                                <p class="text-muted">Répondez avec vos propres mots</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card text-center h-100">
+                            <div class="card-body">
+                                <i class="bi bi-list-check text-success display-6 mb-3"></i>
+                                <h6>QCM</h6>
+                                <p class="text-muted">Choix multiples (une ou plusieurs réponses)</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card text-center h-100">
+                            <div class="card-body">
+                                <i class="bi bi-check2-circle text-danger display-6 mb-3"></i>
+                                <h6>Vrai/Faux</h6>
+                                <p class="text-muted">Validez les affirmations</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Stats -->
+        <div class="card mb-4">
+            <div class="card-body">
+                <h5 class="mb-3">
+                    <i class="bi bi-bar-chart"></i> Détails de l'examen
+                </h5>
+                <div class="row text-center">
+                    <div class="col-md-4 mb-3">
+                        <div class="p-3 bg-light rounded">
+                            <h4 class="text-primary">{{ questions_reponses.count }}</h4>
+                            <p class="text-muted mb-0">Questions/Réponses</p>
+                        </div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <div class="p-3 bg-light rounded">
+                            <h4 class="text-success">{{ qcms.count }}</h4>
+                            <p class="text-muted mb-0">QCM</p>
+                        </div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <div class="p-3 bg-light rounded">
+                            <h4 class="text-danger">{{ vrai_faux.count }}</h4>
+                            <p class="text-muted mb-0">Vrai/Faux</p>
+                        </div>
+                    </div>
+                </div>
+                
+                {% if illustrations %}
+                <div class="alert alert-info mt-3">
+                    <i class="bi bi-images"></i>
+                    Cet examen contient {{ illustrations.count }} illustration(s) à consulter
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="card">
+            <div class="card-body text-center">
+                <div class="d-grid gap-3">
+                    <a href="{% url 'clinical_case_simple:examen_take' enonce.pk %}" 
+                       class="btn btn-primary btn-lg">
+                        <i class="bi bi-play-circle"></i> Commencer l'examen
+                    </a>
+                    
+                    <div class="d-flex justify-content-center gap-2">
+                        <a href="{% url 'clinical_case_simple:student_exam_list' %}" 
+                           class="btn btn-outline-secondary">
+                            <i class="bi bi-eye"></i> Retour à la liste
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Custom template filter (if not already available)
+document.addEventListener('DOMContentLoaded', function() {
+    // Add any initialization code here if needed
+});
+</script>
+{% endblock %}

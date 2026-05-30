@@ -1,0 +1,146 @@
+<!-- feedback/templates/feedback/submit_feedback.html -->
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Envoyer un feedback - SMS{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card shadow-sm">
+            <div class="card-header bg-primary text-white">
+                <h4 class="mb-0"><i class="fas fa-paper-plane"></i> Envoyer votre feedback</h4>
+            </div>
+            <div class="card-body">
+                <form method="post" enctype="multipart/form-data" id="feedbackForm">
+                    {% csrf_token %}
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label for="{{ form.user_name.id_for_label }}" class="form-label">
+                                <i class="fas fa-user"></i> Nom complet *
+                            </label>
+                            {{ form.user_name }}
+                            {% if form.user_name.errors %}
+                                <div class="invalid-feedback d-block">{{ form.user_name.errors }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-6">
+                            <label for="{{ form.user_email.id_for_label }}" class="form-label">
+                                <i class="fas fa-envelope"></i> Email *
+                            </label>
+                            {{ form.user_email }}
+                            {% if form.user_email.errors %}
+                                <div class="invalid-feedback d-block">{{ form.user_email.errors }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="{{ form.user_role.id_for_label }}" class="form-label">
+                            <i class="fas fa-chalkboard-user"></i> Vous êtes *
+                        </label>
+                        {{ form.user_role }}
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">
+                            <i class="fas fa-tag"></i> Type de feedback *
+                        </label>
+                        <div class="row">
+                            {% for type in feedback_types %}
+                            <div class="col-md-3 mb-2">
+                                <div class="feedback-type-card card" data-type-value="{{ type.id }}">
+                                    <div class="card-body text-center">
+                                        <i class="fas fa-{% if type.name == 'suggestion' %}lightbulb{% elif type.name == 'complaint' %}exclamation-triangle{% elif type.name == 'bug' %}bug{% elif type.name == 'question' %}question-circle{% else %}comment{% endif %} fa-2x mb-2 text-primary"></i>
+                                        <h6 class="card-title mb-0">{{ type.get_name_display }}</h6>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        {{ form.feedback_type }}
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="{{ form.title.id_for_label }}" class="form-label">
+                            <i class="fas fa-heading"></i> Titre *
+                        </label>
+                        {{ form.title }}
+                        {% if form.title.errors %}
+                            <div class="invalid-feedback d-block">{{ form.title.errors }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="{{ form.description.id_for_label }}" class="form-label">
+                            <i class="fas fa-align-left"></i> Description détaillée *
+                        </label>
+                        {{ form.description }}
+                        <small class="text-muted">Décrivez votre suggestion, réclamation ou problème en détail.</small>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="{{ form.image.id_for_label }}" class="form-label">
+                            <i class="fas fa-image"></i> Capture d'écran (optionnel)
+                        </label>
+                        {{ form.image }}
+                        <small class="text-muted">Formats acceptés: JPG, PNG, GIF. Taille max: 5MB</small>
+                        <div id="imagePreview" class="mt-2"></div>
+                    </div>
+
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary btn-lg">
+                            <i class="fas fa-paper-plane"></i> Envoyer mon feedback
+                        </button>
+                        <a href="/" class="btn btn-outline-secondary">
+                            <i class="fas fa-times"></i> Annuler
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Gestion du type de feedback
+    const typeCards = document.querySelectorAll('.feedback-type-card');
+    const typeInput = document.querySelector('#id_feedback_type');
+    
+    typeCards.forEach(card => {
+        card.addEventListener('click', function() {
+            const typeValue = this.dataset.typeValue;
+            typeInput.value = typeValue;
+            
+            // Mettre à jour l'UI
+            typeCards.forEach(c => c.classList.remove('selected'));
+            this.classList.add('selected');
+        });
+    });
+    
+    // Preview de l'image
+    const imageInput = document.querySelector('#id_image');
+    const imagePreview = document.querySelector('#imagePreview');
+    
+    imageInput.addEventListener('change', function() {
+        imagePreview.innerHTML = '';
+        if (this.files && this.files[0]) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = document.createElement('img');
+                img.src = e.target.result;
+                img.style.maxWidth = '100%';
+                img.style.maxHeight = '200px';
+                img.style.marginTop = '10px';
+                img.style.borderRadius = '5px';
+                imagePreview.appendChild(img);
+            }
+            reader.readAsDataURL(this.files[0]);
+        }
+    });
+});
+</script>
+{% endblock %}
+

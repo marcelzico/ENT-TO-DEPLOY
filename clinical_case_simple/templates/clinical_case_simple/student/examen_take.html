@@ -1,0 +1,479 @@
+<!-- templates/clinical_case_simple/examen_take.html -->
+{% extends 'base.html' %}
+{% load static %}
+{% load custom_filters %}
+
+{% block title %}Examen - {{ enonce.anonce_du_sujet|truncatechars:50 }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .question-card {
+        border-left: 4px solid #0d6efd;
+        margin-bottom: 2rem;
+        transition: all 0.3s ease;
+    }
+    .question-card:hover {
+        box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.1);
+    }
+    .progress-card {
+        position: sticky;
+        top: 20px;
+        z-index: 100;
+    }
+    .option-item {
+        margin: 10px 0;
+        padding: 10px;
+        border-radius: 8px;
+        transition: background-color 0.2s;
+    }
+    .option-item:hover {
+        background-color: #f8f9fa;
+    }
+    .question-number {
+        font-weight: bold;
+        color: #0d6efd;
+    }
+    .save-indicator {
+        position: fixed;
+        bottom: 20px;
+        right: 20px;
+        z-index: 1000;
+        display: none;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="row">
+        <!-- Sidebar with progress -->
+        <div class="col-lg-3 order-lg-1 order-2">
+            <div class="card shadow-sm progress-card">
+                <div class="card-body">
+                    <h5 class="card-title">
+                        <i class="fas fa-chart-line me-2 text-primary"></i>Progression
+                    </h5>
+                    <div class="progress mb-3" style="height: 30px;">
+                        <div id="progress-bar" class="progress-bar bg-success progress-bar-striped" 
+                             role="progressbar" style="width: 0%">
+                            0%
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <small class="text-muted">
+                            <i class="fas fa-check-circle text-success me-1"></i>
+                            <span id="answered-count">{{ total_answered }}</span> / {{ total_questions }} répondues
+                        </small>
+                    </div>
+                    
+                    <hr>
+                    
+                    <div class="d-grid gap-2">
+                        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#submitModal">
+                            <i class="fas fa-check-circle me-2"></i>Terminer l'examen
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary" id="saveProgressBtn">
+                            <i class="fas fa-save me-2"></i>Sauvegarder la progression
+                        </button>
+                        <a href="{% url 'clinical_case_simple:student_exam_list' %}" class="btn btn-outline-danger">
+                            <i class="fas fa-times me-2"></i>Quitter
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main form -->
+        <div class="col-lg-9 order-lg-2 order-1">
+            <div class="mb-4">
+                <h1>Enoncé :</h1>
+                <p class="h5">{{ enonce.anonce_du_sujet }}</p>
+                {% if enonce.specialté %}
+                <p class="lead text-muted">
+                    <i class="fas fa-tag me-2"></i>{{ enonce.specialté }}
+                    <span class="mx-2">•</span>
+                    <i class="fas fa-graduation-cap me-2"></i>{{ enonce.get_niveau_cible_display }}
+                </p>
+                {% endif %}
+
+                {% if illustrations %}
+                    {% for illustration in illustrations %}
+                        <img src="{{illustration.image.url}}" alt="{{ illustration.légende|truncatechars:50 }}" width="100%">
+                        <p class="em">{{ illustration.légende }}</p>
+                    {% endfor %}
+                {% endif %}
+            </div>
+
+            <form method="post" id="examForm">
+                {% csrf_token %}
+                
+                <!-- Questions/Réponses Section -->
+                {% if questions_reponses %}
+                <div class="mb-4">
+                    <h3 class="h4 mb-3">
+                        <i class="fas fa-pencil-alt text-primary me-2"></i>Questions ouvertes
+                    </h3>
+                    {% for qr in questions_reponses %}
+                    <div class="card question-card shadow-sm mb-4" data-question-id="qr_{{ qr.id }}">
+                        <div class="card-header bg-white">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <h5 class="mb-0">
+                                    <span class="badge bg-primary rounded-pill me-2">Q{{ forloop.counter }}</span>
+                                    Question ouverte
+                                </h5>
+                                <div class="form-check">
+                                    <input type="checkbox" class="form-check-input mark-for-review" 
+                                           data-question="qr_{{ qr.id }}">
+                                    <label class="form-check-label small">À revoir</label>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <p class="fw-bold mb-3">{{ qr.question }}</p>
+                            <small class="text-muted d-block mb-2">
+                                <i class="fas fa-chart-simple me-1"></i>Difficulté: {{ qr.dificulté }}
+                            </small>
+                            <textarea name="qr_{{ qr.id }}" 
+                                      class="form-control" 
+                                      rows="4"
+                                      placeholder="Entrez votre réponse ici...">{{ existing_qr_answers|get_item:qr.id }}</textarea>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+                
+                <!-- QCM Section -->
+                {% if qcms %}
+                <div class="mb-4">
+                    <h3 class="h4 mb-3">
+                        <i class="fas fa-check-square text-primary me-2"></i>Questions à choix multiples
+                    </h3>
+                    {% for qcm in qcms %}
+                    <div class="card question-card shadow-sm mb-4" data-question-id="qcm_{{ qcm.id }}">
+                        <div class="card-header bg-white">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <h5 class="mb-0">
+                                    <span class="badge bg-primary rounded-pill me-2">Q{{ forloop.counter|add:questions_reponses.count }}</span>
+                                    QCM
+                                </h5>
+                                <div class="form-check">
+                                    <input type="checkbox" class="form-check-input mark-for-review" 
+                                           data-question="qcm_{{ qcm.id }}">
+                                    <label class="form-check-label small">À revoir</label>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <p class="fw-bold mb-3">{{ qcm.question }}</p>
+                            <div class="options-list">
+                                <div class="option-item">
+                                    <div class="form-check">
+                                        <input type="checkbox" name="qcm_{{ qcm.id }}" value="A" 
+                                               class="form-check-input" 
+                                               {% if existing_qcm_answers|get_item:qcm.id and 'A' in existing_qcm_answers|get_item:qcm.id %}checked{% endif %}>
+                                        <label class="form-check-label">
+                                            <strong>A.</strong> {{ qcm.option1 }}
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="option-item">
+                                    <div class="form-check">
+                                        <input type="checkbox" name="qcm_{{ qcm.id }}" value="B" 
+                                               class="form-check-input"
+                                               {% if existing_qcm_answers|get_item:qcm.id and 'B' in existing_qcm_answers|get_item:qcm.id %}checked{% endif %}>
+                                        <label class="form-check-label">
+                                            <strong>B.</strong> {{ qcm.option2 }}
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="option-item">
+                                    <div class="form-check">
+                                        <input type="checkbox" name="qcm_{{ qcm.id }}" value="C" 
+                                               class="form-check-input"
+                                               {% if existing_qcm_answers|get_item:qcm.id and 'C' in existing_qcm_answers|get_item:qcm.id %}checked{% endif %}>
+                                        <label class="form-check-label">
+                                            <strong>C.</strong> {{ qcm.option3 }}
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="option-item">
+                                    <div class="form-check">
+                                        <input type="checkbox" name="qcm_{{ qcm.id }}" value="D" 
+                                               class="form-check-input"
+                                               {% if existing_qcm_answers|get_item:qcm.id and 'D' in existing_qcm_answers|get_item:qcm.id %}checked{% endif %}>
+                                        <label class="form-check-label">
+                                            <strong>D.</strong> {{ qcm.option4 }}
+                                        </label>
+                                    </div>
+                                </div>
+                                {% if qcm.option5 %}
+                                <div class="option-item">
+                                    <div class="form-check">
+                                        <input type="checkbox" name="qcm_{{ qcm.id }}" value="E" 
+                                               class="form-check-input"
+                                               {% if existing_qcm_answers|get_item:qcm.id and 'E' in existing_qcm_answers|get_item:qcm.id %}checked{% endif %}>
+                                        <label class="form-check-label">
+                                            <strong>E.</strong> {{ qcm.option5 }}
+                                        </label>
+                                    </div>
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+                
+                <!-- Vrai/Faux Section -->
+                {% if vrai_faux %}
+                <div class="mb-4">
+                    <h3 class="h4 mb-3">
+                        <i class="fas fa-toggle-on text-primary me-2"></i>Vrai ou Faux
+                    </h3>
+                    {% for vf in vrai_faux %}
+                    <div class="card question-card shadow-sm mb-4" data-question-id="vf_{{ vf.id }}">
+                        <div class="card-header bg-white">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <h5 class="mb-0">
+                                    <span class="badge bg-primary rounded-pill me-2">Q{{ forloop.counter|add:questions_reponses.count|add:qcms.count }}</span>
+                                    Vrai/Faux
+                                </h5>
+                                <div class="form-check">
+                                    <input type="checkbox" class="form-check-input mark-for-review" 
+                                           data-question="vf_{{ vf.id }}">
+                                    <label class="form-check-label small">À revoir</label>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <p class="fw-bold mb-3">{{ vf.question }}</p>
+                            <div class="btn-group w-100" role="group">
+                                <input type="radio" name="vf_{{ vf.id }}" value="True" 
+                                       class="btn-check" id="vf_{{ vf.id }}_true"
+                                       {% if existing_vf_answers|get_item:vf.id == True %}checked{% endif %}>
+                                <label class="btn btn-outline-success" for="vf_{{ vf.id }}_true">
+                                    <i class="fas fa-check me-2"></i>Vrai
+                                </label>
+                                
+                                <input type="radio" name="vf_{{ vf.id }}" value="False" 
+                                       class="btn-check" id="vf_{{ vf.id }}_false"
+                                       {% if existing_vf_answers|get_item:vf.id == False %}checked{% endif %}>
+                                <label class="btn btn-outline-danger" for="vf_{{ vf.id }}_false">
+                                    <i class="fas fa-times me-2"></i>Faux
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+                
+                <!-- Hidden input to identify submission type -->
+                <input type="hidden" name="submit_exam" id="submit_exam" value="">
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Save Indicator -->
+<div class="save-indicator alert alert-success">
+    <i class="fas fa-check-circle me-2"></i>Progression sauvegardée
+</div>
+
+<!-- Submit Modal -->
+<div class="modal fade" id="submitModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Confirmer la soumission</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Êtes-vous sûr de vouloir soumettre votre examen ?</p>
+                <div id="unanswered-warning" class="alert alert-warning d-none">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    Vous avez <span id="unanswered-count">0</span> question(s) sans réponse.
+                </div>
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle me-2"></i>
+                    Une fois soumis, vous ne pourrez plus modifier vos réponses.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                <button type="button" class="btn btn-primary" onclick="submitExam()">Soumettre l'examen</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function updateProgress() {
+        const totalQuestions = document.querySelectorAll('.question-card').length;
+        let answered = 0;
+        const unansweredList = [];
+        
+        document.querySelectorAll('.question-card').forEach((card, index) => {
+            let hasAnswer = false;
+            const questionId = card.dataset.questionId;
+            
+            // Check textareas (QR)
+            const textarea = card.querySelector('textarea');
+            if (textarea && textarea.value.trim() !== '') {
+                hasAnswer = true;
+            }
+            
+            // Check checkboxes (QCM)
+            const checkboxes = card.querySelectorAll('input[type="checkbox"][name*="qcm"]');
+            if (checkboxes.length > 0) {
+                const anyChecked = Array.from(checkboxes).some(cb => cb.checked);
+                if (anyChecked) hasAnswer = true;
+            }
+            
+            // Check radio buttons (VF)
+            const radios = card.querySelectorAll('input[type="radio"]');
+            if (radios.length > 0) {
+                const anyChecked = Array.from(radios).some(radio => radio.checked);
+                if (anyChecked) hasAnswer = true;
+            }
+            
+            if (hasAnswer) {
+                answered++;
+            } else {
+                unansweredList.push(index + 1);
+            }
+        });
+        
+        const percentage = totalQuestions > 0 ? Math.round((answered / totalQuestions) * 100) : 0;
+        const progressBar = document.getElementById('progress-bar');
+        progressBar.style.width = percentage + '%';
+        progressBar.textContent = percentage + '%';
+        
+        document.getElementById('answered-count').textContent = answered;
+        
+        // Change color based on percentage
+        if (percentage === 100) {
+            progressBar.classList.remove('bg-warning', 'bg-danger');
+            progressBar.classList.add('bg-success');
+        } else if (percentage >= 70) {
+            progressBar.classList.remove('bg-danger');
+            progressBar.classList.add('bg-info');
+        } else if (percentage >= 50) {
+            progressBar.classList.remove('bg-danger');
+            progressBar.classList.add('bg-warning');
+        } else {
+            progressBar.classList.remove('bg-success', 'bg-info', 'bg-warning');
+            progressBar.classList.add('bg-danger');
+        }
+        
+        return { unansweredCount: unansweredList.length, unansweredList: unansweredList };
+    }
+
+    function saveProgress() {
+        const formData = new FormData(document.getElementById('examForm'));
+        // Remove the submit_exam flag for save progress
+        formData.delete('submit_exam');
+        
+        fetch(window.location.href, {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        }).then(response => {
+            if (response.ok) {
+                const indicator = document.querySelector('.save-indicator');
+                indicator.style.display = 'block';
+                setTimeout(() => {
+                    indicator.style.display = 'none';
+                }, 2000);
+                updateProgress();
+            }
+        }).catch(error => {
+            console.error('Error saving progress:', error);
+        });
+    }
+
+    function submitExam() {
+        const { unansweredCount, unansweredList } = updateProgress();
+        const warningDiv = document.getElementById('unanswered-warning');
+        const unansweredSpan = document.getElementById('unanswered-count');
+        
+        if (unansweredCount > 0) {
+            unansweredSpan.textContent = unansweredCount;
+            if (unansweredCount <= 5) {
+                warningDiv.innerHTML = `<i class="fas fa-exclamation-triangle me-2"></i>
+                    Vous avez ${unansweredCount} question(s) sans réponse : Question(s) ${unansweredList.join(', ')}`;
+            } else {
+                warningDiv.innerHTML = `<i class="fas fa-exclamation-triangle me-2"></i>
+                    Vous avez ${unansweredCount} question(s) sans réponse.`;
+            }
+            warningDiv.classList.remove('d-none');
+        } else {
+            warningDiv.classList.add('d-none');
+            // Set submit flag and submit the form
+            document.getElementById('submit_exam').value = 'true';
+            document.getElementById('examForm').submit();
+        }
+    }
+
+    // Auto-save every 30 seconds
+    let autoSaveInterval;
+    let isSaving = false;
+
+    function startAutoSave() {
+        if (autoSaveInterval) clearInterval(autoSaveInterval);
+        autoSaveInterval = setInterval(() => {
+            if (!isSaving) {
+                isSaving = true;
+                saveProgress();
+                setTimeout(() => { isSaving = false; }, 1000);
+            }
+        }, 30000);
+    }
+
+    // Event listeners
+    document.addEventListener('DOMContentLoaded', function() {
+        updateProgress();
+        startAutoSave();
+        
+        // Add event listeners to all inputs
+        const inputs = document.querySelectorAll('#examForm input, #examForm textarea');
+        inputs.forEach(input => {
+            input.addEventListener('change', updateProgress);
+            input.addEventListener('keyup', updateProgress);
+        });
+        
+        // Save progress button
+        document.getElementById('saveProgressBtn').addEventListener('click', saveProgress);
+        
+        // Warn before leaving
+        window.addEventListener('beforeunload', function(e) {
+            const { unansweredCount } = updateProgress();
+            if (unansweredCount > 0 && !document.getElementById('submit_exam').value) {
+                e.preventDefault();
+                e.returnValue = 'Vous avez des questions sans réponse. Voulez-vous vraiment quitter?';
+                return e.returnValue;
+            }
+        });
+    });
+
+    // Mark for review functionality
+    document.querySelectorAll('.mark-for-review').forEach(checkbox => {
+        checkbox.addEventListener('change', function() {
+            const questionId = this.dataset.question;
+            const card = document.querySelector(`[data-question-id="${questionId}"]`);
+            if (this.checked) {
+                card.style.backgroundColor = '#fff3cd';
+                card.style.borderLeftColor = '#ffc107';
+            } else {
+                card.style.backgroundColor = '';
+                card.style.borderLeftColor = '#0d6efd';
+            }
+        });
+    });
+</script>
+{% endblock %}

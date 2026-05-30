@@ -1,0 +1,87 @@
+<!-- feedback/templates/feedback/export.html -->
+{% extends 'base.html' %}
+
+{% block title %}Exporter les feedbacks - Administration{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card shadow-sm">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0"><i class="fas fa-file-export"></i> Exporter les feedbacks</h5>
+            </div>
+            <div class="card-body">
+                <form method="post" action="{% url 'feedback:export_feedbacks' %}">
+                    {% csrf_token %}
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Format d'export</label>
+                        <select name="format" class="form-select" required>
+                            <option value="csv">CSV (Excel, Google Sheets)</option>
+                            <option value="json">JSON (API, Développeurs)</option>
+                            <option value="xml">XML (Échange de données)</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Période</label>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <input type="date" name="date_from" class="form-control" placeholder="Date de début">
+                            </div>
+                            <div class="col-md-6">
+                                <input type="date" name="date_to" class="form-control" placeholder="Date de fin">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Filtres (optionnels)</label>
+                        <select name="type" class="form-select mb-2">
+                            <option value="">Tous les types</option>
+                            {% for type in feedback_types %}
+                            <option value="{{ type.id }}">{{ type.get_name_display }}</option>
+                            {% endfor %}
+                        </select>
+                        <select name="status" class="form-select">
+                            <option value="">Tous les statuts</option>
+                            {% for status_code, status_label in status_choices %}
+                            <option value="{{ status_code }}">{{ status_label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="include_responses" id="includeResponses">
+                            <label class="form-check-label" for="includeResponses">
+                                Inclure les réponses
+                            </label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="include_metadata" id="includeMetadata">
+                            <label class="form-check-label" for="includeMetadata">
+                                Inclure les métadonnées (IP, navigateur...)
+                            </label>
+                        </div>
+                    </div>
+                    
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle"></i> L'export inclura tous les feedbacks correspondant aux critères sélectionnés.
+                    </div>
+                    
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-download"></i> Télécharger l'export
+                        </button>
+                        <a href="{% url 'feedback:feedback_list' %}" class="btn btn-outline-secondary">
+                            <i class="fas fa-arrow-left"></i> Retour
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

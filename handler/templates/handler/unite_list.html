@@ -1,0 +1,38 @@
+<!-- handler/templates/handler/unite_list.html -->
+{% extends 'base.html' %}
+{% block content %}
+<div class="container mt-4">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'handler:level_list' %}">Niveaux</a></li>
+            <li class="breadcrumb-item active" aria-current="page">{{ level_display }}</li>
+        </ol>
+    </nav>
+    <h2>Unités d'enseignement - {{ level_display }}</h2>
+    
+    {% comment %} <!-- 🔍 DEBUG INFO -->
+    <div class="alert alert-info small">
+        <strong>Debug:</strong> Niveau: "{{ level }}" ({{ level|length }} caractères)<br>
+        {% for unite in unites %}
+            <div style="border-bottom:1px solid #ccc; padding:5px;">
+                <strong>Unite brute:</strong> "{{ unite }}" ({{ unite|length }} caractères)<br>
+                <strong>URL:</strong> {% url 'handler:document_list_by_unite' level=level unite=unite|urlencode %}<br>
+                <a href="{% url 'handler:document_list_by_unite' level=level unite=unite|urlencode %}" class="btn btn-sm btn-primary">Tester ce lien</a>
+            </div>
+        {% empty %}
+            <p class="text-muted">Aucune unité trouvée pour ce niveau.</p>
+        {% endfor %}
+    </div>
+    <!-- END DEBUG --> {% endcomment %}
+
+    <div class="list-group">
+        {% for unite in unites %}
+        <a href="{% url 'handler:document_list_by_unite' level=level unite=unite %}" class="list-group-item list-group-item-action">
+            {{ unite }}
+        </a>
+        {% empty %}
+        <p class="text-muted">Aucune unité trouvée pour ce niveau.</p>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

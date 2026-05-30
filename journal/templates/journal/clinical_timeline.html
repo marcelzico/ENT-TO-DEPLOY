@@ -1,0 +1,172 @@
+{% extends 'journal/base_journal.html' %}
+{% load static %}
+
+{% block title %}Ligne de temps clinique{% endblock %}
+
+{% block journal_content %}
+<div class="row">
+    <div class="col-12 mb-4">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <h1><i class="fas fa-stethoscope me-2 text-danger"></i>Ligne de temps clinique</h1>
+                <p class="text-muted">Suivi de vos stages et cas cliniques</p>
+            </div>
+            <div>
+                <form method="get" class="d-flex gap-2">
+                    <select name="days" class="form-select" style="width: auto;">
+                        <option value="30" {% if days == 30 %}selected{% endif %}>30 jours</option>
+                        <option value="60" {% if days == 60 %}selected{% endif %}>60 jours</option>
+                        <option value="90" {% if days == 90 %}selected{% endif %}>90 jours</option>
+                        <option value="180" {% if days == 180 %}selected{% endif %}>180 jours</option>
+                    </select>
+                    <button type="submit" class="btn btn-primary">Filtrer</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Statistiques -->
+<div class="row mb-4">
+    <div class="col-md-4 mb-3">
+        <div class="card bg-danger text-white shadow-sm">
+            <div class="card-body text-center">
+                <h2 class="mb-0">{{ clinical_entries|length }}</h2>
+                <p class="mb-0">Jours cliniques</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 mb-3">
+        <div class="card bg-warning text-dark shadow-sm">
+            <div class="card-body text-center">
+                <h2 class="mb-0">{{ total_cases }}</h2>
+                <p class="mb-0">Cas cliniques</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 mb-3">
+        <div class="card bg-info text-white shadow-sm">
+            <div class="card-body text-center">
+                <h2 class="mb-0">{{ skills_developed|length }}</h2>
+                <p class="mb-0">Compétences développées</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Timeline des entrées cliniques -->
+<div class="card shadow-sm mb-4">
+    <div class="card-header bg-white">
+        <h5 class="mb-0"><i class="fas fa-history me-2"></i>Historique clinique</h5>
+    </div>
+    <div class="card-body">
+        {% if clinical_entries %}
+        <div class="timeline">
+            {% for entry in clinical_entries %}
+            <div class="timeline-item clinical mb-4">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start mb-3">
+                            <div>
+                                <h5 class="mb-1">
+                                    <a href="{% url 'journal:entry_detail' entry.date %}" class="text-decoration-none">
+                                        {{ entry.date|date:"l d F Y" }}
+                                    </a>
+                                </h5>
+                                <span class="badge bg-danger">{{ entry.get_clinical_field_display }}</span>
+                                {% if entry.clinical_department %}
+                                <span class="badge bg-secondary">{{ entry.clinical_department }}</span>
+                                {% endif %}
+                                {% if entry.clinical_supervisor %}
+                                <span class="badge bg-info">{{ entry.clinical_supervisor }}</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                        
+                        {% if entry.highlights %}
+                        <div class="alert alert-light">
+                            <i class="fas fa-star text-warning me-1"></i>
+                            {{ entry.highlights|truncatechars:200 }}
+                        </div>
+                        {% endif %}
+                        
+                        <a href="{% url 'journal:entry_detail' entry.date %}" class="btn btn-sm btn-outline-danger">
+                            <i class="fas fa-eye me-1"></i> Voir détails
+                        </a>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-center py-5">
+            <i class="fas fa-stethoscope fa-4x text-muted mb-3"></i>
+            <h4>Aucune activité clinique</h4>
+            <p class="text-muted">Commencez à documenter vos expériences cliniques</p>
+            <a href="{% url 'journal:entry_create' %}" class="btn btn-danger">Créer une entrée clinique</a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Cas cliniques récents -->
+{% if clinical_cases %}
+<div class="card shadow-sm">
+    <div class="card-header bg-white">
+        <h5 class="mb-0"><i class="fas fa-notes-medical me-2"></i>Cas cliniques récents</h5>
+    </div>
+    <div class="card-body p-0">
+        <div class="list-group list-group-flush">
+            {% for case in clinical_cases %}
+            <div class="list-group-item">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div class="flex-grow-1">
+                        <h6 class="mb-1">{{ case.chief_complaint }}</h6>
+                        <div class="mb-2">
+                            <span class="badge bg-secondary">Âge: {{ case.patient_age }} ans</span>
+                            <span class="badge bg-secondary">{{ case.get_patient_gender_display }}</span>
+                            <span class="badge {% if case.complexity == 3 %}bg-danger{% elif case.complexity == 2 %}bg-warning{% else %}bg-success{% endif %}">
+                                {{ case.get_complexity_display }}
+                            </span>
+                            <span class="badge bg-info">{{ case.diary_entry.date|date:"d/m/Y" }}</span>
+                        </div>
+                        <p class="text-muted small mb-0">{{ case.learning_points|truncatechars:150 }}</p>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Compétences développées -->
+{% if skills_developed %}
+<div class="card shadow-sm mt-4">
+    <div class="card-header bg-white">
+        <h5 class="mb-0"><i class="fas fa-chart-line me-2"></i>Compétences développées</h5>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            {% for skill in skills_developed %}
+            <div class="col-md-6 mb-3">
+                <div class="border rounded p-3">
+                    <div class="d-flex justify-content-between">
+                        <strong>{{ skill.skill_name }}</strong>
+                        <span class="badge bg-info">{{ skill.get_entrustability_level_display }}</span>
+                    </div>
+                    <div class="mt-2">
+                        <div class="progress" style="height: 8px;">
+                            <div class="progress-bar bg-success" role="progressbar" 
+                                 style="width: {{ skill.entrustability_level|add:"0" }}0%"></div>
+                        </div>
+                        <small class="text-muted">{{ skill.times_performed }} réalisations</small>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

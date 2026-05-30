@@ -1,0 +1,85 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-md-8 offset-md-2">
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <h4>Process Chapter: {{ chapter.title }}</h4>
+                </div>
+                <div class="card-body">
+                    <p><strong>Document:</strong> {{ document.original_filename }}</p>
+                    <p><strong>Chapter Number:</strong> {{ chapter.chapter_number }}</p>
+                    <p><strong>Current Status:</strong> 
+                        <span class="badge bg-secondary">{{ chapter.get_status_display }}</span>
+                    </p>
+                    
+                    <div class="alert alert-info">
+                        <h5>Heading Shifting Rules:</h5>
+                        <ul>
+                            <li><strong>Heading 1</strong> → <strong>Heading 1</strong> (preserved)</li>
+                            <li><strong>Heading 2</strong> → <strong>Heading 1</strong></li>
+                            <li><strong>Heading 3</strong> → <strong>Heading 2</strong></li>
+                            <li><strong>Heading 4</strong> → <strong>Heading 3</strong></li>
+                            <li>And so on...</li>
+                        </ul>
+                    </div>
+                    
+                    <form method="post">
+                        {% csrf_token %}
+                        <div class="mb-3">
+                            <label for="shift_amount" class="form-label">Shift Amount (default: 1):</label>
+                            <input type="number" class="form-control" id="shift_amount" name="shift_amount" value="1" min="1" max="3">
+                            <div class="form-text">Number of levels to shift headings down</div>
+                        </div>
+                        
+                        <button type="submit" class="btn btn-success">
+                            <i class="fas fa-arrow-down"></i> Shift Headings Down
+                        </button>
+                        <a href="{% url 'handler:chapter_list' document.id %}" class="btn btn-secondary">Cancel</a>
+                    </form>
+                </div>
+            </div>
+            
+            {% if history %}
+            <div class="card mt-4">
+                <div class="card-header bg-info text-white">
+                    <h5>Recent Processing History</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Status</th>
+                                    <th>Shift Amount</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for process in history %}
+                                <tr>
+                                    <td>{{ process.created_at|date:"Y-m-d H:i" }}</td>
+                                    <td>
+                                        {% if process.status == 'COMPLETED' %}
+                                            <span class="badge bg-success">Completed</span>
+                                        {% elif process.status == 'FAILED' %}
+                                            <span class="badge bg-danger">Failed</span>
+                                        {% else %}
+                                            <span class="badge bg-warning">{{ process.status }}</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ process.shift_amount }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

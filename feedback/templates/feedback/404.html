@@ -1,0 +1,72 @@
+<!-- feedback/templates/feedback/404.html -->
+{% extends 'feedback/base.html' %}
+
+{% block title %}Page non trouvée - SMS{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8 text-center">
+        <div class="card shadow-sm">
+            <div class="card-body py-5">
+                <i class="fas fa-search fa-4x text-muted mb-4"></i>
+                <h1 class="display-1 fw-bold text-muted">404</h1>
+                <h2 class="mb-3">Page non trouvée</h2>
+                <p class="lead mb-4">Désolé, la page que vous recherchez n'existe pas ou a été déplacée.</p>
+                
+                <div class="row justify-content-center mb-4">
+                    <div class="col-md-6">
+                        <form action="{% url 'feedback:submit_feedback' %}" method="get">
+                            <div class="input-group">
+                                <input type="text" name="q" class="form-control" placeholder="Rechercher...">
+                                <button class="btn btn-primary" type="submit">
+                                    <i class="fas fa-search"></i>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                
+                <div class="d-grid gap-2 d-sm-flex justify-content-sm-center">
+                    <a href="/" class="btn btn-primary">
+                        <i class="fas fa-home"></i> Accueil
+                    </a>
+                    <a href="{% url 'feedback:submit_feedback' %}" class="btn btn-outline-primary">
+                        <i class="fas fa-comment"></i> Envoyer un feedback
+                    </a>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Suggestions de liens -->
+        <div class="row mt-4">
+            <div class="col-md-4 mb-3">
+                <div class="card h-100">
+                    <div class="card-body text-center">
+                        <i class="fas fa-chalkboard-user fa-2x text-primary mb-2"></i>
+                        <h6>Espace étudiant</h6>
+                        <small>Accéder à votre espace personnel</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4 mb-3">
+                <div class="card h-100">
+                    <div class="card-body text-center">
+                        <i class="fas fa-chart-line fa-2x text-success mb-2"></i>
+                        <h6>Statistiques</h6>
+                        <small>Consulter vos performances</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4 mb-3">
+                <div class="card h-100">
+                    <div class="card-body text-center">
+                        <i class="fas fa-question-circle fa-2x text-info mb-2"></i>
+                        <h6>Aide & Support</h6>
+                        <small>Obtenir de l'aide</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

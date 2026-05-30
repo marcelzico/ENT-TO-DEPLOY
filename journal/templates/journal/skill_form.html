@@ -1,0 +1,76 @@
+{% extends 'journal/base_journal.html' %}
+{% load static %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block journal_content %}
+<div class="container">
+    <div class="row">
+        <div class="col-md-8 mx-auto">
+            <div class="card shadow">
+                <div class="card-header bg-dark text-white">
+                    <h3 class="mb-0">{{ title }}</h3>
+                </div>
+                <div class="card-body">
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle me-2"></i>
+                        <strong>À quoi servent les compétences cliniques?</strong><br>
+                        Suivez votre progression dans les gestes et aptitudes médicales. 
+                        Chaque fois que vous pratiquez une compétence, incrémentez son compteur!
+                    </div>
+                    
+                    <form method="post">
+                        {% csrf_token %}
+                        
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Nom de la compétence</label>
+                            {{ form.skill_name }}
+                            <small class="text-muted">Ex: Ponction veineuse, ECG, Suturation, etc.</small>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Catégorie</label>
+                            {{ form.category }}
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Niveau d'autonomie</label>
+                            {{ form.entrustability_level }}
+                            <small class="text-muted d-block">
+                                <strong>Niveau 1:</strong> Observateur uniquement<br>
+                                <strong>Niveau 2:</strong> Assistant<br>
+                                <strong>Niveau 3:</strong> Réalisation sous supervision<br>
+                                <strong>Niveau 4:</strong> Réalisation autonome<br>
+                                <strong>Niveau 5:</strong> Capacité à enseigner
+                            </small>
+                        </div>
+                        
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Nombre de pratiques</label>
+                                {{ form.times_performed }}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Dernière pratique</label>
+                                {{ form.last_performed }}
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label">Notes</label>
+                            {{ form.notes }}
+                        </div>
+                        
+                        <div class="d-grid gap-2 mt-4">
+                            <button type="submit" class="btn btn-dark btn-lg">
+                                <i class="fas fa-save me-2"></i>Enregistrer
+                            </button>
+                            <a href="{% url 'journal:clinical_skill_list' %}" class="btn btn-secondary">Annuler</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

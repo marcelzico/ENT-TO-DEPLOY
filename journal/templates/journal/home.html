@@ -1,0 +1,242 @@
+{% extends 'journal/base_journal.html' %}
+{% load static %}
+
+{% block journal_content %}
+<div class="row">
+    <div class="col-12 mb-4">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div>
+                <h1 class="display-5 fw-bold">Bonjour, {{ request.user.get_full_name|default:request.user.username }}!</h1>
+                <p class="text-muted">Suivez votre parcours médical - études, stages cliniques et développement personnel</p>
+            </div>
+            <a href="{% url 'journal:entry_create' %}" class="btn btn-primary btn-lg">
+                <i class="fas fa-plus-circle me-2"></i>Nouvelle entrée
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Cartes statistiques -->
+<div class="row mb-4">
+    <div class="col-md-3 col-sm-6 mb-3">
+        <div class="card stat-card shadow-sm h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="text-muted mb-1">Entrées journal</h6>
+                        <h2 class="mb-0">{{ total_entries }}</h2>
+                        <small class="text-success">
+                            <i class="fas fa-fire"></i> {{ streak }} jour(s) consécutifs
+                        </small>
+                    </div>
+                    <div class="rounded-circle bg-primary bg-opacity-10 p-3">
+                        <i class="fas fa-book fa-2x text-primary"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-sm-6 mb-3">
+        <div class="card stat-card shadow-sm h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="text-muted mb-1">Jours cliniques</h6>
+                        <h2 class="mb-0">{{ clinical_days }}</h2>
+                        <small>{{ weekly_study_time }} min d'étude cette semaine</small>
+                    </div>
+                    <div class="rounded-circle bg-danger bg-opacity-10 p-3">
+                        <i class="fas fa-stethoscope fa-2x text-danger"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-sm-6 mb-3">
+        <div class="card stat-card shadow-sm h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="text-muted mb-1">Tâches planifiées</h6>
+                        <h2 class="mb-0">{{ total_planned }}</h2>
+                        <small>{{ total_completed }} terminées ({{ completion_rate }}%)</small>
+                    </div>
+                    <div class="rounded-circle bg-success bg-opacity-10 p-3">
+                        <i class="fas fa-tasks fa-2x text-success"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-sm-6 mb-3">
+        <div class="card stat-card shadow-sm h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="text-muted mb-1">Compétences</h6>
+                        <h2 class="mb-0">{{ recent_skills|length }}</h2>
+                        <small>développées récemment</small>
+                    </div>
+                    <div class="rounded-circle bg-info bg-opacity-10 p-3">
+                        <i class="fas fa-hand-holding-heart fa-2x text-info"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Contenu principal -->
+<div class="row">
+    <div class="col-lg-7 mb-4">
+        <!-- Dernières entrées -->
+        <div class="card shadow-sm">
+            <div class="card-header bg-white">
+                <h5 class="mb-0"><i class="fas fa-history me-2"></i>Dernières entrées</h5>
+            </div>
+            <div class="card-body p-0">
+                {% if recent_entries %}
+                <div class="list-group list-group-flush">
+                    {% for entry in recent_entries %}
+                    <a href="{% url 'journal:entry_detail' entry.date %}" class="list-group-item list-group-item-action">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <strong>{{ entry.date|date:"l d F Y" }}</strong>
+                                <span class="badge {% if entry.day_type == 'clinical' %}bg-danger{% elif entry.day_type == 'study' %}bg-primary{% else %}bg-secondary{% endif %} ms-2">
+                                    {% if entry.day_type == 'clinical' %}🏥 Stage{% elif entry.day_type == 'study' %}📚 Étude{% else %}📚🏥 Mixte{% endif %}
+                                </span>
+                                {% if entry.clinical_field %}
+                                <small class="text-muted ms-2">{{ entry.clinical_field }}</small>
+                                {% endif %}
+                            </div>
+                            <div class="text-muted">
+                                {% if entry.evening_mood %}
+                                <span class="me-2">Humeur: {% for i in "12345"|make_list %}{% if forloop.counter <= entry.evening_mood %}⭐{% else %}☆{% endif %}{% endfor %}</span>
+                                {% endif %}
+                                <i class="fas fa-chevron-right"></i>
+                            </div>
+                        </div>
+                        {% if entry.highlights %}
+                        <small class="text-muted">{{ entry.highlights|truncatechars:100 }}</small>
+                        {% endif %}
+                    </a>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-center py-5">
+                    <i class="fas fa-journal-whills fa-3x text-muted mb-3"></i>
+                    <h5>Aucune entrée</h5>
+                    <p class="text-muted">Commencez votre journal médical aujourd'hui!</p>
+                    <a href="{% url 'journal:entry_create' %}" class="btn btn-primary">Créer ma première entrée</a>
+                </div>
+                {% endif %}
+            </div>
+            <div class="card-footer bg-white text-center">
+                <a href="{% url 'journal:calendar' %}" class="text-decoration-none">Voir le calendrier <i class="fas fa-calendar-alt ms-1"></i></a>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-5 mb-4">
+        <!-- Top matières -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-white">
+                <h5 class="mb-0"><i class="fas fa-graduation-cap me-2"></i>Matières les plus étudiées</h5>
+            </div>
+            <div class="card-body">
+                {% if top_subjects %}
+                <div class="list-group list-group-flush">
+                    {% for subject in top_subjects %}
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <span>{{ subject.unite__title|default:"Sans matière" }}</span>
+                        <span class="badge bg-primary rounded-pill">{{ subject.count }} sessions</span>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="text-muted text-center mb-0">Aucune session d'étude enregistrée</p>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- Compétences récentes -->
+        <div class="card shadow-sm">
+            <div class="card-header bg-white">
+                <h5 class="mb-0"><i class="fas fa-chart-line me-2"></i>Compétences récentes</h5>
+            </div>
+            <div class="card-body p-0">
+                {% if recent_skills %}
+                <div class="list-group list-group-flush">
+                    {% for skill in recent_skills %}
+                    <div class="list-group-item">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <strong>{{ skill.skill_name }}</strong>
+                                <div class="mt-1">
+                                    <span class="badge bg-secondary">{{ skill.get_category_display }}</span>
+                                    <span class="badge bg-info ms-1">Niveau {{ skill.entrustability_level }}</span>
+                                </div>
+                            </div>
+                            <div class="text-end">
+                                <small class="text-muted">{{ skill.times_performed }}x</small>
+                                <br>
+                                <small class="text-muted">{{ skill.last_performed|date:"d/m/Y"|default:"Jamais" }}</small>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-center py-4">
+                    <i class="fas fa-hand-holding-heart fa-2x text-muted mb-2"></i>
+                    <p class="text-muted mb-0">Aucune compétence enregistrée</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Actions rapides -->
+<div class="row mt-3">
+    <div class="col-md-4 mb-3">
+        <a href="{% url 'journal:study_dashboard' %}" class="text-decoration-none">
+            <div class="card bg-primary text-white shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <i class="fas fa-chalkboard-teacher fa-3x me-3"></i>
+                    <div>
+                        <h5 class="mb-0">Tableau d'étude</h5>
+                        <small>Voir vos progrès académiques</small>
+                    </div>
+                </div>
+            </div>
+        </a>
+    </div>
+    <div class="col-md-4 mb-3">
+        <a href="{% url 'journal:clinical_timeline' %}" class="text-decoration-none">
+            <div class="card bg-danger text-white shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <i class="fas fa-stethoscope fa-3x me-3"></i>
+                    <div>
+                        <h5 class="mb-0">Ligne de temps clinique</h5>
+                        <small>Suivi de vos stages et cas</small>
+                    </div>
+                </div>
+            </div>
+        </a>
+    </div>
+    <div class="col-md-4 mb-3">
+        <a href="{% url 'journal:calendar' %}" class="text-decoration-none">
+            <div class="card bg-success text-white shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <i class="fas fa-calendar-alt fa-3x me-3"></i>
+                    <div>
+                        <h5 class="mb-0">Calendrier</h5>
+                        <small>Vue d'ensemble de votre mois</small>
+                    </div>
+                </div>
+            </div>
+        </a>
+    </div>
+</div>
+{% endblock %}

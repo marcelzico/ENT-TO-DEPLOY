@@ -1,0 +1,661 @@
+<!-- templates/handler/chapter_list.html -->
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'handler:document_list' %}">Documents</a></li>
+    {% if document.batch_id %}
+      <li class="breadcrumb-item"><a href="{% url 'handler:batch_status' batch_id=document.batch_id %}">Batch {{ document.batch_id|truncatechars:8 }}</a></li>
+    {% endif %}
+    <li class="breadcrumb-item active" aria-current="page">{{ document.original_filename }}</li>
+  </ol>
+</nav>
+
+<div class="container-fluid mt-4">
+    <!-- Import Modal -->
+    <div class="modal fade" id="importModal" tabindex="-1" aria-labelledby="importModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+        <form method="post" action="" id="importForm">
+            {% csrf_token %}
+            <div class="modal-header">
+            <h5 class="modal-title" id="importModalLabel">Importer le chapitre</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+            <p>Chapitre source : <strong id="sourceChapterTitle"></strong></p>
+            <input type="hidden" name="handler_chapter_id" id="handlerChapterId">
+
+            <div class="mb-3">
+                <label for="levelSelect" class="form-label">Niveau d'étude</label>
+                <select class="form-select" id="levelSelect" required>
+                <option value="">Choisir un niveau</option>
+                {% for value, label in level_choices %}
+                    <option value="{{ value }}">{{ label }}</option>
+                {% endfor %}
+                </select>
+            </div>
+
+            <div class="mb-3">
+                <label for="uniteSelect" class="form-label">Unité d'enseignement</label>
+                <select class="form-select" id="uniteSelect" name="unite_id" disabled required>
+                <option value="">Choisir d'abord le niveau</option>
+                </select>
+            </div>
+
+            <div class="mb-3">
+                <label for="chapterSelect" class="form-label">Chapitre cible</label>
+                <select class="form-select" id="chapterSelect" name="target_chapter" disabled required>
+                <option value="">Choisir d'abord l'unité</option>
+                </select>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Fichier à importer</label>
+                <div class="form-check">
+                <input class="form-check-input" type="radio" name="file_choice" id="fileProcessed" value="processed" checked>
+                <label class="form-check-label" for="fileProcessed">
+                    Fichier traité (headings décalés)
+                </label>
+                </div>
+                <div class="form-check">
+                <input class="form-check-input" type="radio" name="file_choice" id="fileOriginal" value="original">
+                <label class="form-check-label" for="fileOriginal">
+                    Fichier original (sans décalage)
+                </label>
+                </div>
+            </div>
+            </div>
+            <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+            <button type="submit" class="btn btn-primary" id="importSubmitBtn" disabled>Importer</button>
+            </div>
+        </form>
+        </div>
+    </div>
+    </div>
+
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                    <h4>Chapters for: {{ document.original_filename }}</h4>
+                    <div>
+                        <span class="badge bg-light text-dark me-2">
+                            Status: {{ document.get_processing_status_display }}
+                        </span>
+                        {% if document.total_chapters > 0 %}
+                        <span class="badge bg-info">
+                            {{ document.total_chapters }} chapters
+                        </span>
+                        {% endif %}
+                    </div>
+                </div>
+                
+                <div class="card-body">
+                    <!-- Batch Processing Controls -->
+                    <div class="alert alert-info mb-4" id="batch-controls" style="display: none;">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <strong><span id="selected-count">0</span> chapters selected</strong>
+                            </div>
+                            <div>
+                                <button class="btn btn-sm btn-success me-2" id="process-selected-btn">
+                                    <i class="fas fa-arrow-down"></i> Shift Headings Down
+                                </button>
+                                <button class="btn btn-sm btn-secondary" id="clear-selection-btn">
+                                    Clear Selection
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Loading Overlay -->
+                    <div id="processing-overlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 9999;">
+                        <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 30px; border-radius: 10px; text-align: center;">
+                            <div class="spinner-border text-primary mb-3" role="status">
+                                <span class="visually-hidden">Loading...</span>
+                            </div>
+                            <h5 id="processing-message">Processing chapters...</h5>
+                            <div class="progress mt-3" style="width: 300px;" id="progress-bar-container">
+                                <div id="progress-bar" class="progress-bar progress-bar-striped progress-bar-animated" 
+                                     role="progressbar" style="width: 0%">0%</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Chapters Table -->
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th width="40">
+                                        <input type="checkbox" id="select-all">
+                                    </th>
+                                    <th>#</th>
+                                    <th>Title</th>
+                                    <th>Status</th>
+                                    <th>Word Count</th>
+                                    <th>Created</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for chapter in chapters %}
+                                <tr id="chapter-row-{{ chapter.id }}">
+                                    <td>
+                                        {% if chapter.status == 'RAW' %}
+                                        <input type="checkbox" class="chapter-select" value="{{ chapter.id }}">
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ chapter.chapter_number }}</td>
+                                    <td>{{ chapter.title }}</td>
+                                    <td>
+                                        <span class="badge {% if chapter.status == 'RAW' %}bg-secondary{% elif chapter.status == 'HEADING_SHIFTED' %}bg-warning{% elif chapter.status == 'READY' %}bg-success{% elif chapter.status == 'PUBLISHED' %}bg-primary{% endif %} status-badge-{{ chapter.id }}">
+                                            {{ chapter.get_status_display }}
+                                        </span>
+                                    </td>
+                                    <td>{{ chapter.word_count }}</td>
+                                    <td>{{ chapter.created_at|date:"Y-m-d" }}</td>
+                                    <td>
+                                        <div class="btn-group btn-group-sm">
+                                            {% if chapter.status == 'RAW' %}
+                                                <button class="btn btn-outline-warning shift-single-btn" 
+                                                        data-chapter-id="{{ chapter.id }}"
+                                                        data-chapter-title="{{ chapter.title }}">
+                                                    <i class="fas fa-arrow-down"></i> Shift
+                                                </button>
+                                            {% endif %}
+                                            
+                                            {% if chapter.status == 'HEADING_SHIFTED' %}
+                                                <button class="btn btn-outline-success mark-ready-btn" 
+                                                        data-chapter-id="{{ chapter.id }}"
+                                                        data-chapter-title="{{ chapter.title }}">
+                                                    <i class="fas fa-check"></i> Ready
+                                                </button>
+                                            {% endif %}
+                                            
+                                            {% if chapter.processed_file %}
+                                                <a href="{{ chapter.processed_file.url }}" 
+                                                   class="btn btn-outline-primary" target="_blank">
+                                                    <i class="fas fa-download"></i> Processed
+                                                </a>
+                                            {% endif %}
+                                            
+                                            {% if chapter.chapter_file %}
+                                                <a href="{{ chapter.chapter_file.url }}" 
+                                                   class="btn btn-outline-info" target="_blank">
+                                                    <i class="fas fa-file"></i> Original
+                                                </a>
+                                            {% endif %}
+
+                                            {% if chapter.status == 'HEADING_SHIFTED' or chapter.status == 'READY' %}
+                                                <button type="button" class="btn btn-outline-primary btn-sm import-btn"
+                                                        data-chapter-id="{{ chapter.id }}"
+                                                        data-chapter-title="{{ chapter.title }}"
+                                                        data-bs-toggle="modal" data-bs-target="#importModal">
+                                                    <i class="fas fa-upload"></i> Import
+                                                </button>
+                                            {% endif %}
+                                            
+                                            {% comment %} {% if chapter.status != 'RAW' %}
+                                                <button class="btn btn-outline-danger revert-btn" 
+                                                        data-chapter-id="{{ chapter.id }}"
+                                                        data-chapter-title="{{ chapter.title }}">
+                                                    <i class="fas fa-undo"></i> Revert
+                                                </button>
+                                            {% endif %} {% endcomment %}
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="7" class="text-center py-4">
+                                        <p class="text-muted mb-0">No chapters found for this document.</p>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <!-- Navigation to other documents in batch -->
+                    {% if other_docs %}
+                    <div class="mt-4">
+                        <h6>Other Documents in this Batch:</h6>
+                        <div class="list-group">
+                            {% for doc in other_docs %}
+                            <a href="{% url 'handler:chapter_list' doc.id %}" class="list-group-item list-group-item-action">
+                                {{ doc.original_filename }}
+                                <span class="badge bg-info float-end">{{ doc.total_chapters }} chapters</span>
+                            </a>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Toast Notifications -->
+<div class="toast-container position-fixed bottom-0 end-0 p-3"></div>
+
+<!-- JavaScript for One-Click Actions -->
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const selectAllCheckbox = document.getElementById('select-all');
+        const chapterCheckboxes = document.querySelectorAll('.chapter-select');
+        const batchControls = document.getElementById('batch-controls');
+        const selectedCountSpan = document.getElementById('selected-count');
+        const clearSelectionBtn = document.getElementById('clear-selection-btn');
+        const processSelectedBtn = document.getElementById('process-selected-btn');
+        const processingOverlay = document.getElementById('processing-overlay');
+        const processingMessage = document.getElementById('processing-message');
+        const progressBar = document.getElementById('progress-bar');
+        const progressBarContainer = document.getElementById('progress-bar-container');
+        
+        // CSRF Token
+        const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]')?.value || '{{ csrf_token }}';
+        
+        // Show toast notification
+        function showToast(message, type = 'success') {
+            const toastContainer = document.querySelector('.toast-container');
+            const toastId = 'toast-' + Date.now();
+            const bgColor = type === 'success' ? 'bg-success' : type === 'error' ? 'bg-danger' : 'bg-info';
+            
+            const toastHtml = `
+                <div id="${toastId}" class="toast align-items-center text-white ${bgColor} border-0" role="alert" aria-live="assertive" aria-atomic="true">
+                    <div class="d-flex">
+                        <div class="toast-body">
+                            ${message}
+                        </div>
+                        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+                    </div>
+                </div>
+            `;
+            
+            toastContainer.insertAdjacentHTML('beforeend', toastHtml);
+            const toastElement = document.getElementById(toastId);
+            const toast = new bootstrap.Toast(toastElement, { delay: 3000 });
+            toast.show();
+            
+            // Remove from DOM after hiding
+            toastElement.addEventListener('hidden.bs.toast', function() {
+                this.remove();
+            });
+        }
+        
+        // Show processing overlay
+        function showProcessing(message, showProgress = false) {
+            processingMessage.textContent = message;
+            if (showProgress) {
+                progressBarContainer.style.display = 'block';
+                progressBar.style.width = '0%';
+                progressBar.textContent = '0%';
+            } else {
+                progressBarContainer.style.display = 'none';
+            }
+            processingOverlay.style.display = 'block';
+        }
+        
+        // Update progress
+        function updateProgress(percent, message) {
+            progressBar.style.width = percent + '%';
+            progressBar.textContent = percent + '%';
+            if (message) {
+                processingMessage.textContent = message;
+            }
+        }
+        
+        // Hide processing overlay
+        function hideProcessing() {
+            processingOverlay.style.display = 'none';
+        }
+        
+        // Update chapter status in UI
+        function updateChapterStatus(chapterId, newStatus, newStatusDisplay) {
+            const row = document.getElementById(`chapter-row-${chapterId}`);
+            if (row) {
+                const statusBadge = row.querySelector(`.status-badge-${chapterId}`);
+                if (statusBadge) {
+                    statusBadge.className = `badge ${newStatus === 'HEADING_SHIFTED' ? 'bg-warning' : newStatus === 'READY' ? 'bg-success' : 'bg-secondary'} status-badge-${chapterId}`;
+                    statusBadge.textContent = newStatusDisplay;
+                }
+                
+                // Update action buttons
+                const actionCell = row.querySelector('td:last-child .btn-group');
+                if (actionCell) {
+                    // Reload the buttons or update them via AJAX
+                    location.reload(); // Simple solution - reload the page
+                }
+            }
+        }
+        
+        // Process single chapter
+        async function processSingleChapter(chapterId) {
+            const formData = new FormData();
+            formData.append('shift_amount', 1);
+            formData.append('ajax', 'true');
+            
+            try {
+                const response = await fetch(`/split-word/chapter/${chapterId}/process/`, {
+                    method: 'POST',
+                    body: formData,
+                    headers: {
+                        'X-CSRFToken': csrftoken,
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    showToast(`Chapter shifted successfully`, 'success');
+                    // Update the row
+                    setTimeout(() => location.reload(), 1000);
+                } else {
+                    showToast(`Error: ${data.error}`, 'error');
+                }
+            } catch (error) {
+                showToast(`Error: ${error.message}`, 'error');
+            }
+        }
+        
+        // Process multiple chapters
+        async function processMultipleChapters(chapterIds) {
+            const formData = new FormData();
+            chapterIds.forEach(id => {
+                formData.append('chapter_ids', id);
+            });
+            
+            showProcessing(`Processing ${chapterIds.length} chapters...`, true);
+            
+            try {
+                const response = await fetch('/split-word/chapters/batch-process/', {
+                    method: 'POST',
+                    body: formData,
+                    headers: {
+                        'X-CSRFToken': csrftoken,
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    const results = data.results;
+                    updateProgress(100, 'Complete!');
+                    showToast(`Success: ${results.success}, Failed: ${results.failed}`, results.failed === 0 ? 'success' : 'warning');
+                    setTimeout(() => {
+                        hideProcessing();
+                        location.reload();
+                    }, 1500);
+                } else {
+                    hideProcessing();
+                    showToast(`Error: ${data.error}`, 'error');
+                }
+            } catch (error) {
+                hideProcessing();
+                showToast(`Error: ${error.message}`, 'error');
+            }
+        }
+        
+        // Mark chapter as ready
+        async function markChapterReady(chapterId) {
+            const formData = new FormData();
+            
+            try {
+                const response = await fetch(`/split-word/chapter/${chapterId}/mark-ready/`, {
+                    method: 'POST',
+                    body: formData,
+                    headers: {
+                        'X-CSRFToken': csrftoken,
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                });
+                
+                if (response.redirected) {
+                    // If it redirects, the operation was successful
+                    showToast('Chapter marked as ready', 'success');
+                    setTimeout(() => location.reload(), 1000);
+                } else {
+                    const data = await response.json();
+                    showToast(data.message || 'Error marking as ready', 'error');
+                }
+            } catch (error) {
+                showToast(`Error: ${error.message}`, 'error');
+            }
+        }
+        
+        // Revert chapter
+        async function revertChapter(chapterId) {
+            const formData = new FormData();
+            
+            try {
+                const response = await fetch(`/split-word/chapter/${chapterId}/revert/`, {
+                    method: 'POST',
+                    body: formData,
+                    headers: {
+                        'X-CSRFToken': csrftoken,
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                });
+                
+                if (response.redirected) {
+                    showToast('Chapter reverted successfully', 'success');
+                    setTimeout(() => location.reload(), 1000);
+                } else {
+                    const data = await response.json();
+                    showToast(data.message || 'Error reverting chapter', 'error');
+                }
+            } catch (error) {
+                showToast(`Error: ${error.message}`, 'error');
+            }
+        }
+        
+        // ========== EVENT LISTENERS ==========
+        
+        // Single chapter shift (UNCOMMENTED)
+        document.querySelectorAll('.shift-single-btn').forEach(btn => {
+            btn.addEventListener('click', function(e) {
+                e.preventDefault();
+                const chapterId = this.dataset.chapterId;
+                const chapterTitle = this.dataset.chapterTitle;
+                
+                if (confirm(`Shift headings down for "${chapterTitle}"?`)) {
+                    processSingleChapter(chapterId);
+                }
+            });
+        });
+        
+        // Mark ready
+        document.querySelectorAll('.mark-ready-btn').forEach(btn => {
+            btn.addEventListener('click', function(e) {
+                e.preventDefault();
+                const chapterId = this.dataset.chapterId;
+                const chapterTitle = this.dataset.chapterTitle;
+                
+                if (confirm(`Mark "${chapterTitle}" as ready for students?`)) {
+                    markChapterReady(chapterId);
+                }
+            });
+        });
+        
+        // Revert
+        document.querySelectorAll('.revert-btn').forEach(btn => {
+            btn.addEventListener('click', function(e) {
+                e.preventDefault();
+                const chapterId = this.dataset.chapterId;
+                const chapterTitle = this.dataset.chapterTitle;
+                
+                if (confirm(`Revert "${chapterTitle}" to original state?`)) {
+                    revertChapter(chapterId);
+                }
+            });
+        });
+        
+        // Update selected count function
+        function updateSelectedCount() {
+            const checked = document.querySelectorAll('.chapter-select:checked');
+            const count = checked.length;
+            selectedCountSpan.textContent = count;
+            
+            if (count > 0) {
+                batchControls.style.display = 'block';
+            } else {
+                batchControls.style.display = 'none';
+            }
+            
+            if (selectAllCheckbox) {
+                selectAllCheckbox.checked = count === chapterCheckboxes.length;
+                selectAllCheckbox.indeterminate = count > 0 && count < chapterCheckboxes.length;
+            }
+        }
+        
+        // Select all functionality
+        if (selectAllCheckbox) {
+            selectAllCheckbox.addEventListener('change', function() {
+                chapterCheckboxes.forEach(cb => {
+                    cb.checked = this.checked;
+                });
+                updateSelectedCount();
+            });
+        }
+        
+        // Individual checkbox changes
+        chapterCheckboxes.forEach(cb => {
+            cb.addEventListener('change', updateSelectedCount);
+        });
+        
+        // Clear selection
+        clearSelectionBtn.addEventListener('click', function() {
+            chapterCheckboxes.forEach(cb => {
+                cb.checked = false;
+            });
+            updateSelectedCount();
+        });
+        
+        // Batch process selected (UNCOMMENTED)
+        processSelectedBtn.addEventListener('click', function() {
+            const selectedIds = Array.from(document.querySelectorAll('.chapter-select:checked'))
+                .map(cb => cb.value);
+            
+            if (selectedIds.length === 0) {
+                alert('Please select at least one chapter');
+                return;
+            }
+            
+            if (confirm(`Process ${selectedIds.length} chapter(s)? Heading 1 will remain as Heading 1, all other headings will shift down.`)) {
+                processMultipleChapters(selectedIds);
+            }
+        });
+    });
+</script>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const importModal = document.getElementById('importModal');
+        const sourceChapterTitle = document.getElementById('sourceChapterTitle');
+        const handlerChapterId = document.getElementById('handlerChapterId');
+        const importForm = document.getElementById('importForm');
+        const importSubmitBtn = document.getElementById('importSubmitBtn');
+        const levelSelect = document.getElementById('levelSelect');
+        const uniteSelect = document.getElementById('uniteSelect');
+        const chapterSelect = document.getElementById('chapterSelect');
+
+        // When modal is triggered, set source info
+        document.querySelectorAll('.import-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const chapterId = this.dataset.chapterId;
+                const chapterTitle = this.dataset.chapterTitle;
+                sourceChapterTitle.textContent = chapterTitle;
+                handlerChapterId.value = chapterId;
+                importForm.action = `/split-word/chapter/${chapterId}/import/`;  // adjust if needed
+            });
+        });
+
+        // Level change → load unites
+        levelSelect.addEventListener('change', function() {
+            const level = this.value;
+            uniteSelect.disabled = true;
+            uniteSelect.innerHTML = '<option value="">Chargement...</option>';
+            chapterSelect.disabled = true;
+            chapterSelect.innerHTML = '<option value="">Choisir d\'abord l\'unité</option>';
+            importSubmitBtn.disabled = true;
+
+            if (!level) {
+                uniteSelect.innerHTML = '<option value="">Choisir d\'abord le niveau</option>';
+                return;
+            }
+
+            fetch(`/split-word/ajax/get-unites/?level=${encodeURIComponent(level)}`)
+                .then(response => response.json())
+                .then(data => {
+                    uniteSelect.innerHTML = '<option value="">Choisir une unité</option>';
+                    data.forEach(u => {
+                        uniteSelect.innerHTML += `<option value="${u.id}">${u.title}</option>`;
+                    });
+                    uniteSelect.disabled = false;
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    uniteSelect.innerHTML = '<option value="">Erreur de chargement</option>';
+                });
+        });
+
+        // Unite change → load chapters
+        uniteSelect.addEventListener('change', function() {
+            const uniteId = this.value;
+            chapterSelect.disabled = true;
+            chapterSelect.innerHTML = '<option value="">Chargement...</option>';
+            importSubmitBtn.disabled = true;
+
+            if (!uniteId) {
+                chapterSelect.innerHTML = '<option value="">Choisir d\'abord l\'unité</option>';
+                return;
+            }
+
+            fetch(`/split-word/ajax/get-chapters/?unite_id=${uniteId}`)
+                .then(response => response.json())
+                .then(data => {
+                    chapterSelect.innerHTML = '<option value="">Choisir un chapitre</option>';
+                    data.forEach(c => {
+                        chapterSelect.innerHTML += `<option value="${c.id}">${c.order}. ${c.title}</option>`;
+                    });
+                    chapterSelect.disabled = false;
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    chapterSelect.innerHTML = '<option value="">Erreur de chargement</option>';
+                });
+        });
+
+        // Enable submit button only when a chapter is selected
+        chapterSelect.addEventListener('change', function() {
+            importSubmitBtn.disabled = !this.value;
+        });
+    });
+</script>
+
+<!-- Include Bootstrap JS for toasts -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<style>
+    .btn-group .btn {
+        margin-right: 2px;
+    }
+    .btn-group .btn:last-child {
+        margin-right: 0;
+    }
+    #batch-controls {
+        transition: all 0.3s ease;
+    }
+    #processing-overlay {
+        backdrop-filter: blur(5px);
+    }
+</style>
+{% endblock %}

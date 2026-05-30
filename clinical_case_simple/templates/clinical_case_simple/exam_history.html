@@ -1,0 +1,221 @@
+<!-- templates/clinical_case_simple/exam_history.html -->
+{% extends 'base.html' %}
+{% load static %}
+{% load custom_filters %}
+
+{% block title %}Historique des examens - Plateforme Médicale{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <h1 class="display-5 fw-bold text-primary">
+                <i class="fas fa-history me-2"></i>Mon Historique
+            </h1>
+            <p class="lead">Suivez votre progression et identifiez vos points d'amélioration</p>
+        </div>
+        <div class="col-md-4 text-end">
+            {% if request.user.is_student %}
+            <a href="{% url 'clinical_case_simple:student_exam_list' %}" class="btn btn-outline-primary btn-lg">
+                <i class="fas fa-arrow-left me-2"></i>Retour aux examens
+            </a>
+            {% else %}
+            <a href="{% url 'clinical_case_simple:exam_list' %}" class="btn btn-outline-primary btn-lg">
+                <i class="fas fa-arrow-left me-2"></i>Retour aux examens
+            </a>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Statistics Cards -->
+    <div class="row mb-4">
+        <div class="col-md-3 mb-3">
+            <div class="card bg-primary text-white h-100 shadow-sm">
+                <div class="card-body">
+                    <h6 class="card-title">Total examens</h6>
+                    <h2 class="mb-0">{{ total_attempts }}</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card bg-success text-white h-100 shadow-sm">
+                <div class="card-body">
+                    <h6 class="card-title">Score moyen</h6>
+                    <h2 class="mb-0">{{ average_score|floatformat:1 }}%</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card bg-warning text-dark h-100 shadow-sm">
+                <div class="card-body">
+                    <h6 class="card-title">Meilleur score</h6>
+                    <h2 class="mb-0">{{ best_score|floatformat:1 }}%</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-3">
+            <div class="card bg-info text-white h-100 shadow-sm">
+                <div class="card-body">
+                    <h6 class="card-title">Spécialités étudiées</h6>
+                    <h2 class="mb-0">{{ specialty_stats|length }}</h2>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Specialty Breakdown -->
+    {% if specialty_stats %}
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-white">
+            <h5 class="mb-0"><i class="fas fa-chart-pie me-2"></i>Performance par spécialité</h5>
+        </div>
+        <div class="card-body">
+            <div class="row">
+                {% for specialty, stats in specialty_stats.items %}
+                <div class="col-md-4 mb-3">
+                    <div class="border rounded p-3">
+                        <h6 class="mb-2">{{ specialty }}</h6>
+                        <div class="progress mb-2" style="height: 25px;">
+                            <div class="progress-bar bg-success" role="progressbar" 
+                                 style="width: {{ stats.total_score|percentage:stats.count }}%">
+                                {{ stats.total_score|percentage:stats.count|floatformat:0 }}%
+                            </div>
+                        </div>
+                        <small class="text-muted">{{ stats.count }} examen(s) complété(s)</small>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Attempts List -->
+    <div class="card shadow-sm">
+        <div class="card-header bg-white">
+            <h5 class="mb-0"><i class="fas fa-list me-2"></i>Examens complétés</h5>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Cas clinique</th>
+                            <th>Spécialité</th>
+                            <th>Niveau</th>
+                            <th>Score</th>
+                            <th>Date</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for attempt in attempts %}
+                        <tr>
+                            <td>
+                                <strong>{{ attempt.enonce.anonce_du_sujet|truncatechars:50 }}</strong>
+                            </td>
+                            <td>{{ attempt.enonce.specialté|default:"-" }}</td>
+                            <td>
+                                <span class="badge bg-secondary">{{ attempt.enonce.get_niveau_cible_display }}</span>
+                            </td>
+                            <td>
+                                <div class="d-flex align-items-center">
+                                    <div class="progress flex-grow-1 me-2" style="height: 8px;">
+                                        <div class="progress-bar {% if attempt.score_percentage >= 75 %}bg-success{% elif attempt.score_percentage >= 50 %}bg-warning{% else %}bg-danger{% endif %}" 
+                                             role="progressbar" 
+                                             style="width: {{ attempt.score_percentage }}%">
+                                        </div>
+                                    </div>
+                                    <span class="fw-bold {% if attempt.score_percentage >= 75 %}text-success{% elif attempt.score_percentage >= 50 %}text-warning{% else %}text-danger{% endif %}">
+                                        {{ attempt.score_percentage|floatformat:0 }}%
+                                    </span>
+                                </div>
+                            </td>
+                            <td>{{ attempt.completed_at|date:"d/m/Y H:i" }}</td>
+                            <td>
+                                {% if request.user.is_student %}
+                                <a href="{% url 'clinical_case_simple:student_examen_results' attempt.enonce.pk attempt.pk %}" 
+                                   class="btn btn-sm btn-outline-primary">
+                                    <i class="fas fa-chart-simple me-1"></i>Détails
+                                </a>
+                                {% else %}
+                                <a href="{% url 'clinical_case_simple:examen_results' attempt.enonce.pk attempt.pk %}" 
+                                   class="btn btn-sm btn-outline-primary">
+                                    <i class="fas fa-chart-simple me-1"></i>Détails
+                                </a>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center py-5">
+                                <i class="fas fa-folder-open fa-3x text-muted mb-3 d-block"></i>
+                                <p class="text-muted mb-0">Vous n'avez pas encore complété d'examen.</p>
+                                {% if request.user.is_student %}
+                                <a href="{% url 'clinical_case_simple:student_exam_list' %}" class="btn btn-primary mt-3">
+                                    <i class="fas fa-play me-2"></i>Commencer un examen
+                                </a>
+                                {% else %}
+                                <a href="{% url 'clinical_case_simple:exam_list' %}" class="btn btn-primary mt-3">
+                                    <i class="fas fa-play me-2"></i>Commencer un examen
+                                </a>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pagination -->
+    {% if is_paginated %}
+    <nav aria-label="Page navigation" class="mt-4">
+        <ul class="pagination justify-content-center">
+            {% if page_obj.has_previous %}
+            <li class="page-item">
+                <a class="page-link" href="?page=1">
+                    <i class="fas fa-angle-double-left"></i>
+                </a>
+            </li>
+            <li class="page-item">
+                <a class="page-link" href="?page={{ page_obj.previous_page_number }}">
+                    <i class="fas fa-angle-left"></i>
+                </a>
+            </li>
+            {% endif %}
+
+            <li class="page-item active">
+                <span class="page-link">
+                    Page {{ page_obj.number }} sur {{ page_obj.paginator.num_pages }}
+                </span>
+            </li>
+
+            {% if page_obj.has_next %}
+            <li class="page-item">
+                <a class="page-link" href="?page={{ page_obj.next_page_number }}">
+                    <i class="fas fa-angle-right"></i>
+                </a>
+            </li>
+            <li class="page-item">
+                <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}">
+                    <i class="fas fa-angle-double-right"></i>
+                </a>
+            </li>
+            {% endif %}
+        </ul>
+    </nav>
+    {% endif %}
+</div>
+
+<style>
+.progress {
+    border-radius: 10px;
+    overflow: hidden;
+}
+.table > tbody > tr:hover {
+    background-color: rgba(13, 110, 253, 0.05);
+}
+</style>
+{% endblock %}

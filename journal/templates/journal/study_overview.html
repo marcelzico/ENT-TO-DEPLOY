@@ -1,0 +1,295 @@
+{% extends 'journal/base_journal.html' %}
+{% load static %}
+
+{% block title %}Aperçu des études{% endblock %}
+
+{% block journal_content %}
+<div class="row">
+    <div class="col-12 mb-4">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div>
+                <h1><i class="fas fa-graduation-cap me-2 text-primary"></i>Aperçu des études</h1>
+                <p class="text-muted">Analysez votre progression académique</p>
+            </div>
+            <div class="btn-group">
+                <a href="{% url 'journal:entry_create' %}" class="btn btn-primary">
+                    <i class="fas fa-plus me-1"></i>Ajouter un plan d'étude
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Filtre période -->
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label">Période (jours)</label>
+                <select name="days" class="form-select">
+                    <option value="7" {% if days == 7 %}selected{% endif %}>7 jours</option>
+                    <option value="30" {% if days == 30 %}selected{% endif %}>30 jours</option>
+                    <option value="60" {% if days == 60 %}selected{% endif %}>60 jours</option>
+                    <option value="90" {% if days == 90 %}selected{% endif %}>90 jours</option>
+                    <option value="180" {% if days == 180 %}selected{% endif %}>180 jours</option>
+                </select>
+            </div>
+            <div class="col-md-4 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="fas fa-filter me-1"></i>Filtrer
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Statistiques -->
+<div class="row mb-4">
+    <div class="col-md-3 mb-3">
+        <div class="card bg-primary text-white shadow-sm">
+            <div class="card-body text-center">
+                <h2 class="mb-0">{{ total_plans }}</h2>
+                <p class="mb-0">Plans d'étude</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card bg-success text-white shadow-sm">
+            <div class="card-body text-center">
+                <h2 class="mb-0">{{ completed_plans }}</h2>
+                <p class="mb-0">Tâches complétées</p>
+                <small>{{ completion_rate }}%</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card bg-info text-white shadow-sm">
+            <div class="card-body text-center">
+                <h2 class="mb-0">{{ total_study_time }}</h2>
+                <p class="mb-0">Minutes d'étude</p>
+                <small>{{ avg_daily_time }} min/jour</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card bg-warning text-white shadow-sm">
+            <div class="card-body text-center">
+                <h2 class="mb-0">{{ study_by_subject|length }}</h2>
+                <p class="mb-0">Matières étudiées</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Graphique d'étude quotidienne -->
+    <div class="col-lg-8 mb-4">
+        <div class="card shadow-sm">
+            <div class="card-header bg-white">
+                <h5 class="mb-0"><i class="fas fa-chart-line me-2"></i>Évolution du temps d'étude</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="studyChart" height="300"></canvas>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Distribution par priorité -->
+    <div class="col-lg-4 mb-4">
+        <div class="card shadow-sm">
+            <div class="card-header bg-white">
+                <h5 class="mb-0"><i class="fas fa-chart-pie me-2"></i>Répartition des priorités</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="priorityChart" height="250"></canvas>
+                <div class="mt-3">
+                    <div class="d-flex justify-content-between mb-1">
+                        <span>🔴 Haute priorité</span>
+                        <span class="fw-bold">{{ priority_stats.high }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-1">
+                        <span>🟡 Priorité moyenne</span>
+                        <span class="fw-bold">{{ priority_stats.medium }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-1">
+                        <span>🟢 Basse priorité</span>
+                        <span class="fw-bold">{{ priority_stats.low }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Analyse par matière -->
+<div class="card shadow-sm mb-4">
+    <div class="card-header bg-white">
+        <h5 class="mb-0"><i class="fas fa-chart-bar me-2"></i>Analyse par matière</h5>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Matière</th>
+                        <th>Sessions d'étude</th>
+                        <th>Temps total (min)</th>
+                        <th>Niveau moyen</th>
+                        <th>Progression</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for subject in study_by_subject %}
+                    <tr>
+                        <td><strong>{{ subject.subject }}</strong></td>
+                        <td>{{ subject.count }}</td>
+                        <td>{{ subject.total_time|default:"0" }}</td>
+                        <td>
+                            <div class="d-flex align-items-center">
+                                <span class="me-2">{{ subject.avg_understanding|floatformat:1 }}/5</span>
+                                <div class="progress flex-grow-1" style="height: 8px;">
+                                    <div class="progress-bar bg-success" role="progressbar" 
+                                         style="width: {{ subject.avg_understanding|default:0|floatformat:0|add:"0"|floatformat:"0" }}0%"></div>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            {% if subject.avg_understanding > 4 %}
+                            <span class="badge bg-success">Maîtrisé</span>
+                            {% elif subject.avg_understanding > 3 %}
+                            <span class="badge bg-info">Bon niveau</span>
+                            {% elif subject.avg_understanding > 2 %}
+                            <span class="badge bg-warning">En progression</span>
+                            {% else %}
+                            <span class="badge bg-danger">À renforcer</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="text-center">Aucune donnée d'étude disponible</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Plans récents -->
+<div class="card shadow-sm">
+    <div class="card-header bg-white">
+        <h5 class="mb-0"><i class="fas fa-clock me-2"></i>Plans d'étude récents</h5>
+    </div>
+    <div class="card-body p-0">
+        {% if recent_plans %}
+        <div class="list-group list-group-flush">
+            {% for plan in recent_plans %}
+            <div class="list-group-item">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <strong>{{ plan.title }}</strong>
+                        <br>
+                        <small class="text-muted">
+                            {{ plan.diary_entry.date|date:"d/m/Y" }} - 
+                            {{ plan.get_priority_display }}
+                        </small>
+                    </div>
+                    <div>
+                        <span class="badge {% if plan.status == 'completed' %}bg-success
+                                          {% elif plan.status == 'in_progress' %}bg-warning
+                                          {% else %}bg-secondary{% endif %}">
+                            {{ plan.get_status_display }}
+                        </span>
+                        {% if plan.actual_time %}
+                        <small class="text-muted ms-2">{{ plan.actual_time }} min</small>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-center py-4">
+            <i class="fas fa-clipboard-list fa-3x text-muted mb-2"></i>
+            <p class="text-muted mb-0">Aucun plan d'étude récent</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+// Graphique d'étude quotidienne
+const ctx = document.getElementById('studyChart').getContext('2d');
+const dailyStudy = {{ daily_study|safe }};
+
+new Chart(ctx, {
+    type: 'bar',
+    data: {
+        labels: dailyStudy.map(d => d.date),
+        datasets: [{
+            label: 'Minutes d\'étude',
+            data: dailyStudy.map(d => d.time),
+            backgroundColor: 'rgba(33, 150, 243, 0.6)',
+            borderColor: 'rgba(33, 150, 243, 1)',
+            borderWidth: 1
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: true,
+        scales: {
+            y: {
+                beginAtZero: true,
+                title: {
+                    display: true,
+                    text: 'Minutes'
+                }
+            },
+            x: {
+                ticks: {
+                    maxRotation: 45,
+                    minRotation: 45
+                }
+            }
+        },
+        plugins: {
+            legend: {
+                position: 'top',
+            },
+            tooltip: {
+                callbacks: {
+                    label: function(context) {
+                        return `${context.parsed.y} minutes`;
+                    }
+                }
+            }
+        }
+    }
+});
+
+// Graphique des priorités
+const priorityCtx = document.getElementById('priorityChart').getContext('2d');
+new Chart(priorityCtx, {
+    type: 'doughnut',
+    data: {
+        labels: ['Haute priorité', 'Priorité moyenne', 'Basse priorité'],
+        datasets: [{
+            data: [{{ priority_stats.high }}, {{ priority_stats.medium }}, {{ priority_stats.low }}],
+            backgroundColor: ['#dc3545', '#ffc107', '#28a745'],
+            borderWidth: 0
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: true,
+        plugins: {
+            legend: {
+                position: 'bottom'
+            }
+        }
+    }
+});
+</script>
+{% endblock %}

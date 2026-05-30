@@ -1,0 +1,315 @@
+{% extends 'splitter_app/base.html' %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h3 class="mb-0">{{ document.file_name }}</h3>
+                        <span class="badge bg-{% if document.status == 'ready' %}success{% elif document.status == 'processing' %}warning{% elif document.status == 'error' %}danger{% else %}secondary{% endif %}">
+                            {{ document.get_status_display }}
+                        </span>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <h5>Document Information</h5>
+                            <table class="table table-sm">
+                                <tr>
+                                    <th>Type:</th>
+                                    <td>{{ document.get_document_type_display }}</td>
+                                </tr>
+                                <tr>
+                                    <th>Size:</th>
+                                    <td>{{ file_size_mb }} MB {% if is_large %}<span class="badge bg-warning">Large</span>{% endif %}</td>
+                                </tr>
+                                <tr>
+                                    <th>Pages:</th>
+                                    <td>{{ document.total_pages|default:"Unknown" }}</td>
+                                </tr>
+                                <tr>
+                                    <th>Uploaded:</th>
+                                    <td>{{ document.upload_date|date:"Y-m-d H:i" }}</td>
+                                </tr>
+                                <tr>
+                                    <th>File Hash:</th>
+                                    <td><code>{{ document.file_hash|default:"Not calculated" }}</code></td>
+                                </tr>
+                            </table>
+                        </div>
+                        <div class="col-md-6">
+                            <h5>Actions</h5>
+                            <div class="d-grid gap-2">
+                                <a href="{% url 'splitter_app:preview_split' document.id %}" class="btn btn-primary">
+                                    <i class="bi bi-scissors"></i> Split This Document
+                                </a>
+                                
+                                {% if document.status == 'processing' and document.processing_task_id %}
+                                <a href="{% url 'splitter_app:progress_page' document.processing_task_id %}" class="btn btn-warning">
+                                    <i class="bi bi-clock-history"></i> View Progress
+                                </a>
+                                <a href="{% url 'splitter_app:cancel_processing' document.processing_task_id %}" class="btn btn-outline-danger">
+                                    <i class="bi bi-x-circle"></i> Cancel Processing
+                                </a>
+                                {% elif document.status == 'error' %}
+                                <a href="{% url 'splitter_app:resume_processing' document.id %}" class="btn btn-warning">
+                                    <i class="bi bi-arrow-clockwise"></i> Resume Processing
+                                </a>
+                                {% endif %}
+                                
+                                <a href="{{ document.original_file.url }}" class="btn btn-outline-primary" target="_blank">
+                                    <i class="bi bi-download"></i> Download Original
+                                </a>
+                                
+                                <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteModal">
+                                    <i class="bi bi-trash"></i> Delete Document
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    {% if document.status == 'ready' %}
+                    <div class="alert alert-success">
+                        <i class="bi bi-check-circle"></i> Document is ready for splitting.
+                    </div>
+                    {% elif document.status == 'processing' %}
+                    <div class="alert alert-warning">
+                        <i class="bi bi-hourglass-split"></i> Document is currently being processed. This may take a while for large files.
+                    </div>
+                    {% elif document.status == 'error' %}
+                    <div class="alert alert-danger">
+                        <i class="bi bi-exclamation-triangle"></i> There was an error processing this document.
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <!-- Splits Section -->
+            <div class="card mt-4">
+                <div class="card-header">
+                    <h4 class="mb-0">Generated Splits</h4>
+                </div>
+                <div class="card-body">
+                    {% if splits %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th><input type="checkbox" id="selectAll"></th>
+                                    <th>Name</th>
+                                    <th>Pages</th>
+                                    <th>Size</th>
+                                    <th>Created</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for split in splits %}
+                                <tr>
+                                    <td><input type="checkbox" name="split_ids" value="{{ split.id }}" class="split-checkbox"></td>
+                                    <td>{{ split.split_name }}</td>
+                                    <td>{{ split.start_page }} - {{ split.end_page }}</td>
+                                    <td>
+                                        {% if split.split_file.size %}
+                                            {{ split.split_file.size|filesizeformat }}
+                                        {% else %}
+                                            Unknown
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ split.created_at|date:"Y-m-d H:i" }}</td>
+                                    <td>
+                                        <div class="btn-group btn-group-sm">
+                                            <a href="{% url 'splitter_app:download_split' split.id %}" class="btn btn-outline-primary">
+                                                <i class="bi bi-download"></i>
+                                            </a>
+                                            <a href="{% url 'splitter_app:download_split_stream' split.id %}" class="btn btn-outline-success" title="Stream Download">
+                                                <i class="bi bi-cloud-arrow-down"></i>
+                                            </a>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                        
+                        <div class="mt-3">
+                            <form method="post" action="{% url 'splitter_app:batch_download' %}" id="batchDownloadForm">
+                                {% csrf_token %}
+                                <div id="selectedSplits"></div>
+                                <button type="submit" class="btn btn-success" id="batchDownloadBtn" disabled>
+                                    <i class="bi bi-download"></i> Download Selected (as ZIP)
+                                </button>
+                                <span id="selectedCount" class="ms-2 text-muted">0 splits selected</span>
+                            </form>
+                        </div>
+                    </div>
+                    {% else %}
+                    <div class="text-center py-4">
+                        <i class="bi bi-scissors display-1 text-muted"></i>
+                        <h4 class="mt-3">No Splits Yet</h4>
+                        <p class="text-muted">Create your first split by clicking the "Split This Document" button above.</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-4">
+            <!-- Processing Sessions -->
+            <div class="card">
+                <div class="card-header">
+                    <h4 class="mb-0">Processing Sessions</h4>
+                </div>
+                <div class="card-body">
+                    {% if sessions %}
+                    <div class="list-group">
+                        {% for session in sessions %}
+                        <div class="list-group-item">
+                            <div class="d-flex w-100 justify-content-between">
+                                <h6 class="mb-1">Session {{ session.id }}</h6>
+                                <small>{{ session.created_at|timesince }} ago</small>
+                            </div>
+                            <p class="mb-1">Splits: {{ session.document.splits.count }}</p>
+                            <div class="mt-2">
+                                <a href="{% url 'splitter_app:split_results' session.id %}" class="btn btn-sm btn-outline-primary">
+                                    View Results
+                                </a>
+                                <a href="{% url 'splitter_app:download_all_splits' session.id %}" class="btn btn-sm btn-outline-success">
+                                    Download All
+                                </a>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <p class="text-muted text-center py-3">No processing sessions yet.</p>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <!-- Quick Stats -->
+            <div class="card mt-4">
+                <div class="card-header">
+                    <h4 class="mb-0">Statistics</h4>
+                </div>
+                <div class="card-body">
+                    <div class="row text-center">
+                        <div class="col-6">
+                            <div class="display-6">{{ splits.count }}</div>
+                            <small class="text-muted">Total Splits</small>
+                        </div>
+                        <div class="col-6">
+                            <div class="display-6">{{ sessions.count }}</div>
+                            <small class="text-muted">Sessions</small>
+                        </div>
+                    </div>
+                    <hr>
+                    <div class="small text-muted">
+                        <p><i class="bi bi-info-circle"></i> Large files (>50MB) are processed in the background.</p>
+                        <p><i class="bi bi-info-circle"></i> You can download individual splits or batch download as ZIP.</p>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Processing Tips -->
+            <div class="card mt-4">
+                <div class="card-header">
+                    <h4 class="mb-0"><i class="bi bi-lightbulb"></i> Tips</h4>
+                </div>
+                <div class="card-body">
+                    <ul class="mb-0">
+                        <li>For large documents, processing happens in the background</li>
+                        <li>You can leave the page and check back later</li>
+                        <li>Use "Stream Download" for very large split files</li>
+                        <li>Batch download creates a ZIP file of selected splits</li>
+                        <li>Delete old sessions to free up storage</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Delete Document</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to delete <strong>{{ document.file_name }}</strong>?</p>
+                <p class="text-danger">
+                    <i class="bi bi-exclamation-triangle"></i>
+                    This will also delete all associated splits and cannot be undone!
+                </p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <form method="post" action="{% url 'splitter_app:delete_document' document.id %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger">Delete Permanently</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Batch download functionality
+    document.addEventListener('DOMContentLoaded', function() {
+        const selectAllCheckbox = document.getElementById('selectAll');
+        const splitCheckboxes = document.querySelectorAll('.split-checkbox');
+        const batchDownloadBtn = document.getElementById('batchDownloadBtn');
+        const selectedCount = document.getElementById('selectedCount');
+        const selectedSplitsDiv = document.getElementById('selectedSplits');
+        
+        function updateSelection() {
+            const checkedBoxes = Array.from(splitCheckboxes).filter(cb => cb.checked);
+            const count = checkedBoxes.length;
+            
+            // Update count display
+            selectedCount.textContent = `${count} split${count !== 1 ? 's' : ''} selected`;
+            
+            // Enable/disable batch download button
+            batchDownloadBtn.disabled = count === 0;
+            
+            // Update hidden inputs
+            selectedSplitsDiv.innerHTML = '';
+            checkedBoxes.forEach(cb => {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'split_ids';
+                input.value = cb.value;
+                selectedSplitsDiv.appendChild(input);
+            });
+            
+            // Update "Select All" checkbox state
+            selectAllCheckbox.checked = count > 0 && count === splitCheckboxes.length;
+            selectAllCheckbox.indeterminate = count > 0 && count < splitCheckboxes.length;
+        }
+        
+        // Select All functionality
+        selectAllCheckbox.addEventListener('change', function() {
+            splitCheckboxes.forEach(cb => {
+                cb.checked = this.checked;
+            });
+            updateSelection();
+        });
+        
+        // Individual checkbox changes
+        splitCheckboxes.forEach(cb => {
+            cb.addEventListener('change', updateSelection);
+        });
+        
+        // Initial update
+        updateSelection();
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,128 @@
+{% extends 'splitter_app/base.html' %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-body">
+                    <div class="row text-center">
+                        <div class="col-md-3">
+                            <div class="display-4">{{ total_docs }}</div>
+                            <small class="text-muted">Total Documents</small>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="display-4">{{ total_size_mb|floatformat:1 }}</div>
+                            <small class="text-muted">Total Size (MB)</small>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="display-4 text-success">{{ ready_docs }}</div>
+                            <small class="text-muted">Ready</small>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="display-4 text-warning">{{ processing_docs }}</div>
+                            <small class="text-muted">Processing</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="row">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h3 class="mb-0">My Documents</h3>
+                        <div>
+                            <a href="{% url 'splitter_app:upload_document' %}" class="btn btn-primary">
+                                <i class="bi bi-upload"></i> Upload Small File
+                            </a>
+                            <a href="{% url 'splitter_app:upload_large_document' %}" class="btn btn-warning">
+                                <i class="bi bi-cloud-upload"></i> Upload Large File
+                            </a>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body">
+                    {% if documents %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Filename</th>
+                                    <th>Type</th>
+                                    <th>Size</th>
+                                    <th>Pages</th>
+                                    <th>Status</th>
+                                    <th>Splits</th>
+                                    <th>Uploaded</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for document in documents %}
+                                <tr>
+                                    <td>
+                                        <strong>{{ document.file_name|truncatechars:40 }}</strong>
+                                        {% if document.is_large_file %}
+                                        <span class="badge bg-warning">Large</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ document.get_document_type_display }}</td>
+                                    <td>{{ document.get_file_size_mb }} MB</td>
+                                    <td>{{ document.total_pages|default:"-" }}</td>
+                                    <td>
+                                        <span class="badge bg-{% if document.status == 'ready' %}success{% elif document.status == 'processing' %}warning{% elif document.status == 'error' %}danger{% else %}secondary{% endif %}">
+                                            {{ document.get_status_display }}
+                                        </span>
+                                        {% if document.status == 'processing' and document.processing_task_id %}
+                                        <br>
+                                        <small>
+                                            <a href="{% url 'splitter_app:progress_page' document.processing_task_id %}">
+                                                View Progress
+                                            </a>
+                                        </small>
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ document.splits.count }}</td>
+                                    <td>{{ document.upload_date|date:"Y-m-d H:i" }}</td>
+                                    <td>
+                                        <div class="btn-group btn-group-sm">
+                                            <a href="{% url 'splitter_app:document_detail' document.id %}" class="btn btn-outline-primary" title="View Details">
+                                                <i class="bi bi-eye"></i>
+                                            </a>
+                                            {% if document.status == 'ready' %}
+                                            <a href="{% url 'splitter_app:preview_split' document.id %}" class="btn btn-outline-success" title="Split">
+                                                <i class="bi bi-scissors"></i>
+                                            </a>
+                                            {% endif %}
+                                            {% comment %} <a href="{{ document.original_file.url }}" class="btn btn-outline-info" title="Download" target="_blank">
+                                                <i class="bi bi-download"></i>
+                                            </a> {% endcomment %}
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <div class="text-center py-5">
+                        <i class="bi bi-folder display-1 text-muted"></i>
+                        <h3 class="mt-3">No Documents Yet</h3>
+                        <p class="text-muted">Upload your first document to get started.</p>
+                        <div class="mt-4">
+                            <a href="{% url 'splitter_app:upload_document' %}" class="btn btn-primary btn-lg">
+                                <i class="bi bi-upload"></i> Upload Your First Document
+                            </a>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

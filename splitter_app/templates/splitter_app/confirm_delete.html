@@ -1,0 +1,50 @@
+{% extends 'splitter_app/base.html' %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header bg-danger text-white">
+                <h3 class="mb-0"><i class="bi bi-exclamation-triangle"></i> Confirm Deletion</h3>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-danger">
+                    <h5><i class="bi bi-exclamation-triangle-fill"></i> Warning: This action cannot be undone!</h5>
+                </div>
+                
+                <div class="card mb-4">
+                    <div class="card-body">
+                        <h5>Document to be deleted:</h5>
+                        <p><strong>Filename:</strong> {{ document.file_name }}</p>
+                        <p><strong>Type:</strong> {{ document.get_document_type_display }}</p>
+                        <p><strong>Size:</strong> {{ document.get_file_size_mb }} MB</p>
+                        <p><strong>Uploaded:</strong> {{ document.upload_date|date:"Y-m-d H:i" }}</p>
+                    </div>
+                </div>
+                
+                <div class="alert alert-warning">
+                    <h6><i class="bi bi-trash"></i> The following will also be deleted:</h6>
+                    <ul class="mb-0">
+                        <li>The original document file</li>
+                        <li>All generated splits ({{ document.splits.count }} files)</li>
+                        <li>All processing sessions</li>
+                        <li>All previews and cached data</li>
+                    </ul>
+                </div>
+                
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-danger btn-lg">
+                            <i class="bi bi-trash-fill"></i> Yes, Delete Permanently
+                        </button>
+                        <a href="{% url 'splitter_app:document_detail' document.id %}" class="btn btn-outline-secondary">
+                            <i class="bi bi-arrow-left"></i> No, Go Back
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

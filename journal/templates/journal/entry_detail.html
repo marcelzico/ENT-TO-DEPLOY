@@ -1,0 +1,1153 @@
+{% extends 'journal/base_journal.html' %}
+{% load static %}
+
+{% block title %}Journal - {{ entry.date|date:"d/m/Y" }}{% endblock %}
+
+{% block journal_content %}
+<div class="row">
+    <div class="col-lg-10 mx-auto">
+        <!-- En-tête -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-white">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+                    <div>
+                        <h2 class="mb-1">
+                            {{ entry.date|date:"l d F Y" }}
+                            <span class="badge {% if entry.day_type == 'clinical' %}bg-danger{% elif entry.day_type == 'study' %}bg-primary{% else %}bg-secondary{% endif %} ms-2">
+                                {% if entry.day_type == 'clinical' %}🏥 Stage clinique
+                                {% elif entry.day_type == 'study' %}📚 Journée d'étude
+                                {% else %}📚🏥 Mixte{% endif %}
+                            </span>
+                        </h2>
+                        <small class="text-muted">
+                            Créé le {{ entry.created_at|date:"d/m/Y H:i" }}
+                        </small>
+                    </div>
+                    <div class="btn-group">
+                        <a href="{% url 'journal:entry_edit' entry.date %}" class="btn btn-outline-primary">
+                            <i class="fas fa-edit me-1"></i> Modifier
+                        </a>
+                        <a href="{% url 'journal:entry_delete' entry.date %}" class="btn btn-outline-danger">
+                            <i class="fas fa-trash me-1"></i> Supprimer
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Messages -->
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{{ message.tags }} alert-dismissible fade show">
+                    {{ message|safe }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+
+        <!-- Bien-être -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0"><i class="fas fa-smile me-2"></i>Bien-être</h5>
+            </div>
+            <div class="card-body">
+                <div class="row text-center">
+                    <div class="col-md-4 mb-3">
+                        <div class="border rounded p-3">
+                            <small class="text-muted">Humeur matin</small>
+                            <h3 class="mb-0">
+                                {% if entry.morning_mood %}
+                                    {% for i in "12345"|make_list %}
+                                        {% if forloop.counter <= entry.morning_mood %}⭐{% else %}☆{% endif %}
+                                    {% endfor %}
+                                {% else %}—{% endif %}
+                            </h3>
+                        </div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <div class="border rounded p-3">
+                            <small class="text-muted">Humeur soir</small>
+                            <h3 class="mb-0">
+                                {% if entry.evening_mood %}
+                                    {% for i in "12345"|make_list %}
+                                        {% if forloop.counter <= entry.evening_mood %}⭐{% else %}☆{% endif %}
+                                    {% endfor %}
+                                {% else %}—{% endif %}
+                            </h3>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="border rounded p-3">
+                            <small class="text-muted">Sommeil</small>
+                            <h3 class="mb-0">{{ entry.sleep_hours|default:"—" }} h</h3>
+                            <small>Exercice: {{ entry.exercise_minutes|default:"0" }} min</small>
+                        </div>
+                    </div>
+                </div>
+                
+                {% if entry.highlights %}
+                <hr>
+                <h6><i class="fas fa-star text-warning me-1"></i> Évènements marquants</h6>
+                <p class="text-muted">{{ entry.highlights|linebreaks }}</p>
+                {% endif %}
+                
+                {% if entry.challenges %}
+                <h6><i class="fas fa-challenge text-danger me-1"></i> Défis</h6>
+                <p class="text-muted">{{ entry.challenges|linebreaks }}</p>
+                {% endif %}
+                
+                {% if entry.gratitude %}
+                <h6><i class="fas fa-heart text-success me-1"></i> Gratitude</h6>
+                <p class="text-muted">{{ entry.gratitude|linebreaks }}</p>
+                {% endif %}
+                
+                {% if entry.notes %}
+                <h6><i class="fas fa-pencil-alt me-1"></i> Notes</h6>
+                <p class="text-muted">{{ entry.notes|linebreaks }}</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Stage clinique -->
+        {% if entry.clinical_field %}
+        <div class="card shadow-sm mb-4 clinical-border">
+            <div class="card-header" style="background-color: #ff6b35; color: white;">
+                <h5 class="mb-0"><i class="fas fa-stethoscope me-2"></i>Stage clinique</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6 mb-2">
+                        <strong>Domaine:</strong> {{ entry.get_clinical_field_display }}
+                    </div>
+                    <div class="col-md-6 mb-2">
+                        <strong>Service:</strong> {{ entry.clinical_department|default:"—" }}
+                    </div>
+                    <div class="col-md-6 mb-2">
+                        <strong>Superviseur:</strong> {{ entry.clinical_supervisor|default:"—" }}
+                    </div>
+                    <div class="col-md-6 mb-2">
+                        <strong>Garde:</strong> {{ entry.get_shift_type_display|default:"—" }}
+                        {% if entry.shift_hours %} ({{ entry.shift_hours }} h){% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Sessions d'étude structurées -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="fas fa-book me-2"></i>Sessions d'étude structurées</h5>
+                <button type="button" class="btn btn-sm btn-light" data-bs-toggle="modal" data-bs-target="#addStructuredModal">
+                    <i class="fas fa-plus me-1"></i> Ajouter
+                </button>
+            </div>
+            <div class="card-body p-0">
+                {% if structured_sessions %}
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Chapitre</th>
+                                <th>Matière</th>
+                                <th>Date planifiée</th>
+                                <th>Date d'étude</th>
+                                <th>Temps</th>
+                                <th>Niveau</th>
+                                <th>Statut</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for session in structured_sessions %}
+                            <tr>
+                                <td><strong>{{ session.chapter.title|truncatechars:40 }}</strong></td>
+                                <td>{{ session.unite.title|truncatechars:30 }}</td>
+                                <td>
+                                    {% if session.planned_date %}
+                                        {{ session.planned_date|date:"d/m/Y H:i" }}
+                                    {% else %}—{% endif %}
+                                </td>
+                                <td>
+                                    {% if session.study_date %}
+                                        {{ session.study_date|date:"d/m/Y H:i" }}
+                                    {% else %}—{% endif %}
+                                </td>
+                                <td>{{ session.time_spent|default:"—" }} min</td>
+                                <td>
+                                    {% if session.understanding_level %}
+                                        {% for i in "12345"|make_list %}
+                                            {% if forloop.counter <= session.understanding_level %}⭐{% else %}☆{% endif %}
+                                        {% endfor %}
+                                    {% else %}—{% endif %}
+                                </td>
+                                <td>
+                                    <select class="form-select form-select-sm status-select" 
+                                            data-session-id="{{ session.id }}"
+                                            data-session-type="structured"
+                                            style="width: 120px;">
+                                        {% for status_value, status_label in session.STATUS_CHOICES %}
+                                        <option value="{{ status_value }}" {% if session.status == status_value %}selected{% endif %}>
+                                            {{ status_label }}
+                                        </option>
+                                        {% endfor %}
+                                    </select>
+                                </td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        <button type="button" class="btn btn-outline-info" 
+                                                data-bs-toggle="modal" 
+                                                data-bs-target="#viewStructuredModal{{ session.id }}">
+                                            <i class="fas fa-eye"></i>
+                                        </button>
+                                        <a href="{% url 'journal:structured_session_edit' session.pk %}" class="btn btn-outline-primary">
+                                            <i class="fas fa-edit"></i>
+                                        </a>
+                                        <a href="{% url 'journal:structured_session_delete' session.pk %}" class="btn btn-outline-danger">
+                                            <i class="fas fa-trash"></i>
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-4">
+                    <i class="fas fa-book fa-3x text-muted mb-2"></i>
+                    <p class="text-muted mb-0">Aucune session d'étude structurée</p>
+                    <button class="btn btn-sm btn-success mt-2" data-bs-toggle="modal" data-bs-target="#addStructuredModal">
+                        <i class="fas fa-plus me-1"></i> Ajouter votre première session
+                    </button>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Sessions d'étude externes -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-info text-white d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="fas fa-external-link-alt me-2"></i>Sessions d'étude externes</h5>
+                <button type="button" class="btn btn-sm btn-light" data-bs-toggle="modal" data-bs-target="#addExternalModal">
+                    <i class="fas fa-plus me-1"></i> Ajouter
+                </button>
+            </div>
+            <div class="card-body p-0">
+                {% if external_sessions %}
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Sujet</th>
+                                <th>Topic</th>
+                                <th>Date planifiée</th>
+                                <th>Date d'étude</th>
+                                <th>Temps</th>
+                                <th>Niveau</th>
+                                <th>Statut</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for session in external_sessions %}
+                            <tr>
+                                <td><strong>{{ session.subject|truncatechars:30 }}</strong></td>
+                                <td>{{ session.topic|truncatechars:40 }}</td>
+                                <td>
+                                    {% if session.planned_date %}
+                                        {{ session.planned_date|date:"d/m/Y H:i" }}
+                                    {% else %}—{% endif %}
+                                </td>
+                                <td>
+                                    {% if session.study_date %}
+                                        {{ session.study_date|date:"d/m/Y H:i" }}
+                                    {% else %}—{% endif %}
+                                </td>
+                                <td>{{ session.time_spent|default:"—" }} min</td>
+                                <td>
+                                    {% if session.understanding_level %}
+                                        {% for i in "12345"|make_list %}
+                                            {% if forloop.counter <= session.understanding_level %}⭐{% else %}☆{% endif %}
+                                        {% endfor %}
+                                    {% else %}—{% endif %}
+                                </td>
+                                <td>
+                                    <select class="form-select form-select-sm status-select" 
+                                            data-session-id="{{ session.id }}"
+                                            data-session-type="external"
+                                            style="width: 120px;">
+                                        {% for status_value, status_label in session.STATUS_CHOICES %}
+                                        <option value="{{ status_value }}" {% if session.status == status_value %}selected{% endif %}>
+                                            {{ status_label }}
+                                        </option>
+                                        {% endfor %}
+                                    </select>
+                                </td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        <button type="button" class="btn btn-outline-info" 
+                                                data-bs-toggle="modal" 
+                                                data-bs-target="#viewExternalModal{{ session.id }}">
+                                            <i class="fas fa-eye"></i>
+                                        </button>
+                                        <a href="{% url 'journal:external_session_edit' session.pk %}" class="btn btn-outline-primary">
+                                            <i class="fas fa-edit"></i>
+                                        </a>
+                                        <a href="{% url 'journal:external_session_delete' session.pk %}" class="btn btn-outline-danger">
+                                            <i class="fas fa-trash"></i>
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-4">
+                    <i class="fas fa-external-link-alt fa-3x text-muted mb-2"></i>
+                    <p class="text-muted mb-0">Aucune session externe</p>
+                    <button class="btn btn-sm btn-info mt-2" data-bs-toggle="modal" data-bs-target="#addExternalModal">
+                        <i class="fas fa-plus me-1"></i> Ajouter votre première session
+                    </button>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Cas cliniques -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-warning text-dark d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="fas fa-notes-medical me-2"></i>Cas cliniques détaillés</h5>
+                <button type="button" class="btn btn-sm btn-dark" data-bs-toggle="modal" data-bs-target="#addCaseModal">
+                    <i class="fas fa-plus me-1"></i> Ajouter
+                </button>
+            </div>
+            <div class="card-body p-0">
+                {% if clinical_cases %}
+                <div class="list-group list-group-flush">
+                    {% for case in clinical_cases %}
+                    <div class="list-group-item">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div class="flex-grow-1">
+                                <div class="d-flex justify-content-between">
+                                    <h6 class="mb-1">{{ case.chief_complaint }}</h6>
+                                    <div>
+                                        <button type="button" class="btn btn-sm btn-outline-info me-1" 
+                                                data-bs-toggle="modal" 
+                                                data-bs-target="#viewCaseModal{{ case.id }}">
+                                            <i class="fas fa-eye"></i> Détails
+                                        </button>
+                                        <a href="{% url 'journal:clinical_case_edit' case.pk %}" class="btn btn-sm btn-outline-primary me-1">
+                                            <i class="fas fa-edit"></i>
+                                        </a>
+                                        <a href="{% url 'journal:clinical_case_delete' case.pk %}" class="btn btn-sm btn-outline-danger">
+                                            <i class="fas fa-trash"></i>
+                                        </a>
+                                    </div>
+                                </div>
+                                <div class="mb-2">
+                                    <span class="badge bg-secondary">Âge: {{ case.patient_age }} ans</span>
+                                    <span class="badge bg-secondary">{{ case.get_patient_gender_display }}</span>
+                                    <span class="badge {% if case.complexity == 3 %}bg-danger{% elif case.complexity == 2 %}bg-warning{% else %}bg-success{% endif %}">
+                                        {{ case.get_complexity_display }}
+                                    </span>
+                                </div>
+                                <p class="text-muted small mb-0">{{ case.learning_points|truncatechars:150 }}</p>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-center py-4">
+                    <i class="fas fa-notes-medical fa-3x text-muted mb-2"></i>
+                    <p class="text-muted mb-0">Aucun cas clinique</p>
+                    <button class="btn btn-sm btn-warning mt-2" data-bs-toggle="modal" data-bs-target="#addCaseModal">
+                        <i class="fas fa-plus me-1"></i> Ajouter votre premier cas
+                    </button>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Compétences cliniques -->
+        {% comment %} <div class="card shadow-sm">
+            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="fas fa-chart-line me-2"></i>Compétences cliniques</h5>
+                <a href="{% url 'journal:clinical_skill_list' %}" class="btn btn-sm btn-outline-light">
+                    <i class="fas fa-list me-1"></i> Toutes mes compétences
+                </a>
+                <a href="{% url 'journal:clinical_skill_create' %}" class="btn btn-sm btn-outline-light">
+                    <i class="fas fa-list me-1"></i> Ajouter
+                </a>
+            </div>
+            <div class="card-body">
+                {% if recent_skills %}
+                <div class="row">
+                    {% for skill in recent_skills %}
+                    <div class="col-md-6 mb-3">
+                        <div class="border rounded p-3">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <h6 class="mb-1">{{ skill.skill_name }}</h6>
+                                    <span class="badge bg-secondary">{{ skill.get_category_display }}</span>
+                                    <span class="badge {% if skill.entrustability_level >= 4 %}bg-success
+                                                    {% elif skill.entrustability_level >= 3 %}bg-info
+                                                    {% elif skill.entrustability_level >= 2 %}bg-warning
+                                                    {% else %}bg-secondary{% endif %} ms-1">
+                                        {{ skill.get_entrustability_level_display }}
+                                    </span>
+                                </div>
+                                <div class="text-end">
+                                    <small class="text-muted">{{ skill.times_performed }}x</small>
+                                    <br>
+                                    <button class="btn btn-sm btn-outline-success increment-skill mt-1" 
+                                            data-skill-id="{{ skill.id }}"
+                                            data-skill-name="{{ skill.skill_name }}">
+                                        <i class="fas fa-plus"></i> Pratiquer
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="mt-2">
+                                <div class="progress" style="height: 8px;">
+                                    {% widthratio skill.entrustability_level 5 100 as progress_width %}
+                                    <div class="progress-bar bg-success" role="progressbar" 
+                                        style="width: {{ progress_width }}%"></div>
+                                </div>
+                                <small class="text-muted">
+                                    Dernière pratique: {{ skill.last_performed|date:"d/m/Y"|default:"Jamais" }}
+                                </small>
+                            </div>
+                            {% if skill.notes %}
+                            <p class="small text-muted mt-2 mb-0">{{ skill.notes|truncatechars:100 }}</p>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                
+                <div class="text-center mt-3">
+                    <a href="{% url 'journal:clinical_skill_create' %}" class="btn btn-outline-dark">
+                        <i class="fas fa-plus me-1"></i> Ajouter une compétence
+                    </a>
+                    <a href="{% url 'journal:clinical_skill_list' %}" class="btn btn-outline-secondary ms-2">
+                        <i class="fas fa-chart-line me-1"></i> Voir le tableau de bord
+                    </a>
+                </div>
+                {% else %}
+                <div class="text-center py-4">
+                    <i class="fas fa-chart-line fa-3x text-muted mb-3"></i>
+                    <h5>Aucune compétence clinique enregistrée</h5>
+                    <p class="text-muted">Suivez votre progression dans les compétences médicales</p>
+                    <a href="{% url 'journal:clinical_skill_create' %}" class="btn btn-dark">
+                        <i class="fas fa-plus me-1"></i> Ajouter ma première compétence
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+        </div> {% endcomment %}
+        
+        <!-- Navigation -->
+        <div class="d-flex justify-content-between mt-4">
+            <a href="{% url 'journal:home' %}" class="btn btn-secondary">
+                <i class="fas fa-arrow-left me-1"></i> Retour
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== MODALS FOR VIEWING STRUCTURED SESSIONS ==================== -->
+{% for session in structured_sessions %}
+<div class="modal fade" id="viewStructuredModal{{ session.id }}" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-book me-2"></i>Détail de la session structurée
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="card mb-3">
+                            <div class="card-header">
+                                <strong><i class="fas fa-info-circle me-1"></i> Informations générales</strong>
+                            </div>
+                            <div class="card-body">
+                                <p><strong>Matière:</strong> {{ session.unite.title }}</p>
+                                <p><strong>Chapitre:</strong> {{ session.chapter.title }}</p>
+                                <p><strong>Type de session:</strong> {{ session.get_session_type_display }}</p>
+                                <p><strong>Statut:</strong> 
+                                    <span class="badge {% if session.status == 'completed' %}bg-success{% elif session.status == 'in_progress' %}bg-warning{% elif session.status == 'planned' %}bg-info{% else %}bg-secondary{% endif %}">
+                                        {{ session.get_status_display }}
+                                    </span>
+                                </p>
+                                <p><strong>Priorité:</strong> {{ session.get_priority_display }}</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card mb-3">
+                            <div class="card-header">
+                                <strong><i class="fas fa-calendar-alt me-1"></i> Dates et temps</strong>
+                            </div>
+                            <div class="card-body">
+                                {% if session.planned_date %}
+                                <p><strong>Date prévue:</strong> {{ session.planned_date|date:"l d F Y" }}</p>
+                                <p><strong>Temps prévu:</strong> {{ session.planned_time|default:"—" }} minutes</p>
+                                {% endif %}
+                                <p><strong>Date d'étude:</strong> {{ session.study_date|date:"l d F Y"|default:"—" }}</p>
+                                <p><strong>Temps passé:</strong> {{ session.time_spent|default:"—" }} minutes</p>
+                                <p><strong>Niveau de compréhension:</strong> 
+                                    {{ session.get_understanding_level_display }}
+                                    <br>
+                                    {% if session.understanding_level %}
+                                        {% for i in "12345"|make_list %}
+                                            {% if forloop.counter <= session.understanding_level %}⭐{% else %}☆{% endif %}
+                                        {% endfor %}
+                                    {% endif %}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="card mb-3">
+                    <div class="card-header">
+                        <strong><i class="fas fa-graduation-cap me-1"></i> Apprentissages</strong>
+                    </div>
+                    <div class="card-body">
+                        <p><strong>Points clés retenus:</strong></p>
+                        <p class="text-muted">{{ session.key_takeaways|default:"—"|linebreaks }}</p>
+                        <p><strong>Questions restantes:</strong></p>
+                        <p class="text-muted">{{ session.questions_remaining|default:"—"|linebreaks }}</p>
+                    </div>
+                </div>
+                
+                {% if session.encountered_in_clinic or session.clinical_notes %}
+                <div class="card mb-3">
+                    <div class="card-header">
+                        <strong><i class="fas fa-stethoscope me-1"></i> Lien avec la clinique</strong>
+                    </div>
+                    <div class="card-body">
+                        {% if session.encountered_in_clinic %}
+                        <p><span class="badge bg-success">✓ Rencontré en clinique</span></p>
+                        {% endif %}
+                        <p><strong>Notes cliniques:</strong></p>
+                        <p class="text-muted">{{ session.clinical_notes|default:"—"|linebreaks }}</p>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+            <div class="modal-footer">
+                <a href="{% url 'journal:structured_session_edit' session.pk %}" class="btn btn-primary">
+                    <i class="fas fa-edit me-1"></i> Modifier
+                </a>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fermer</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endfor %}
+
+<!-- ==================== MODALS FOR VIEWING EXTERNAL SESSIONS ==================== -->
+{% for session in external_sessions %}
+<div class="modal fade" id="viewExternalModal{{ session.id }}" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-info text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-external-link-alt me-2"></i>Détail de la session externe
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="card mb-3">
+                            <div class="card-header">
+                                <strong><i class="fas fa-info-circle me-1"></i> Informations générales</strong>
+                            </div>
+                            <div class="card-body">
+                                <p><strong>Matière:</strong> {{ session.subject }}</p>
+                                <p><strong>Sujet:</strong> {{ session.topic }}</p>
+                                <p><strong>Type de ressource:</strong> {{ session.get_resource_type_display }}</p>
+                                <p><strong>Nom de la ressource:</strong> {{ session.resource_name|default:"—" }}</p>
+                                <p><strong>Type de session:</strong> {{ session.get_session_type_display }}</p>
+                                <p><strong>Statut:</strong> 
+                                    <span class="badge {% if session.status == 'completed' %}bg-success{% elif session.status == 'in_progress' %}bg-warning{% elif session.status == 'planned' %}bg-info{% else %}bg-secondary{% endif %}">
+                                        {{ session.get_status_display }}
+                                    </span>
+                                </p>
+                                <p><strong>Priorité:</strong> {{ session.get_priority_display }}</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card mb-3">
+                            <div class="card-header">
+                                <strong><i class="fas fa-calendar-alt me-1"></i> Dates et temps</strong>
+                            </div>
+                            <div class="card-body">
+                                {% if session.planned_date %}
+                                <p><strong>Date prévue:</strong> {{ session.planned_date|date:"l d F Y" }}</p>
+                                <p><strong>Temps prévu:</strong> {{ session.planned_time|default:"—" }} minutes</p>
+                                {% endif %}
+                                <p><strong>Date d'étude:</strong> {{ session.study_date|date:"l d F Y"|default:"—" }}</p>
+                                <p><strong>Temps passé:</strong> {{ session.time_spent|default:"—" }} minutes</p>
+                                <p><strong>Niveau de compréhension:</strong> 
+                                    {{ session.get_understanding_level_display }}
+                                    <br>
+                                    {% if session.understanding_level %}
+                                        {% for i in "12345"|make_list %}
+                                            {% if forloop.counter <= session.understanding_level %}⭐{% else %}☆{% endif %}
+                                        {% endfor %}
+                                    {% endif %}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="card mb-3">
+                    <div class="card-header">
+                        <strong><i class="fas fa-graduation-cap me-1"></i> Apprentissages</strong>
+                    </div>
+                    <div class="card-body">
+                        <p><strong>Résumé:</strong></p>
+                        <p class="text-muted">{{ session.summary|default:"—"|linebreaks }}</p>
+                        <p><strong>Concepts clés:</strong></p>
+                        <p class="text-muted">{{ session.key_concepts|default:"—"|linebreaks }}</p>
+                        <p><strong>Questions restantes:</strong></p>
+                        <p class="text-muted">{{ session.questions_remaining|default:"—"|linebreaks }}</p>
+                    </div>
+                </div>
+                
+                {% if session.encountered_in_clinic or session.clinical_relevance %}
+                <div class="card mb-3">
+                    <div class="card-header">
+                        <strong><i class="fas fa-stethoscope me-1"></i> Lien avec la clinique</strong>
+                    </div>
+                    <div class="card-body">
+                        {% if session.encountered_in_clinic %}
+                        <p><span class="badge bg-success">✓ Rencontré en clinique</span></p>
+                        {% endif %}
+                        <p><strong>Pertinence clinique:</strong></p>
+                        <p class="text-muted">{{ session.clinical_relevance|default:"—"|linebreaks }}</p>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+            <div class="modal-footer">
+                <a href="{% url 'journal:external_session_edit' session.pk %}" class="btn btn-primary">
+                    <i class="fas fa-edit me-1"></i> Modifier
+                </a>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fermer</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endfor %}
+
+<!-- ==================== MODALS FOR VIEWING CLINICAL CASES ==================== -->
+{% for case in clinical_cases %}
+<div class="modal fade" id="viewCaseModal{{ case.id }}" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-warning text-dark">
+                <h5 class="modal-title">
+                    <i class="fas fa-notes-medical me-2"></i>Détail du cas clinique
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <!-- Patient info -->
+                <div class="card mb-3">
+                    <div class="card-header">
+                        <strong><i class="fas fa-user me-1"></i> Informations patient</strong>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-4">
+                                <p><strong>Âge:</strong> {{ case.patient_age }} ans</p>
+                            </div>
+                            <div class="col-md-4">
+                                <p><strong>Genre:</strong> {{ case.get_patient_gender_display }}</p>
+                            </div>
+                            <div class="col-md-4">
+                                <p><strong>Complexité:</strong> {{ case.get_complexity_display }}</p>
+                            </div>
+                        </div>
+                        <p><strong>Motif principal:</strong> {{ case.chief_complaint }}</p>
+                    </div>
+                </div>
+                
+                <!-- Clinical presentation -->
+                <div class="card mb-3">
+                    <div class="card-header">
+                        <strong><i class="fas fa-stethoscope me-1"></i> Présentation clinique</strong>
+                    </div>
+                    <div class="card-body">
+                        <p><strong>Histoire de la maladie actuelle:</strong></p>
+                        <p class="text-muted">{{ case.history|default:"—"|linebreaks }}</p>
+                        <p><strong>Examen physique / Résultats:</strong></p>
+                        <p class="text-muted">{{ case.physical_findings|default:"—"|linebreaks }}</p>
+                    </div>
+                </div>
+                
+                <!-- Diagnostic -->
+                <div class="card mb-3">
+                    <div class="card-header">
+                        <strong><i class="fas fa-diagnoses me-1"></i> Diagnostic</strong>
+                    </div>
+                    <div class="card-body">
+                        <p><strong>Diagnostic différentiel:</strong></p>
+                        <p class="text-muted">{{ case.differential_diagnosis|linebreaks }}</p>
+                        <p><strong>Diagnostic final:</strong> {{ case.final_diagnosis|default:"En cours" }}</p>
+                        <p><strong>Examens complémentaires:</strong></p>
+                        <p class="text-muted">{{ case.investigations|default:"—"|linebreaks }}</p>
+                    </div>
+                </div>
+                
+                <!-- Treatment -->
+                <div class="card mb-3">
+                    <div class="card-header">
+                        <strong><i class="fas fa-prescription-bottle me-1"></i> Prise en charge</strong>
+                    </div>
+                    <div class="card-body">
+                        <p><strong>Traitement:</strong></p>
+                        <p class="text-muted">{{ case.treatment|default:"—"|linebreaks }}</p>
+                        <p><strong>Devenir du patient:</strong> {{ case.get_outcome_display|default:"—" }}</p>
+                    </div>
+                </div>
+                
+                <!-- Learning -->
+                <div class="card mb-3">
+                    <div class="card-header">
+                        <strong><i class="fas fa-graduation-cap me-1"></i> Apprentissage</strong>
+                    </div>
+                    <div class="card-body">
+                        <p><strong>Points clés retenus:</strong></p>
+                        <p class="text-muted">{{ case.learning_points|linebreaks }}</p>
+                        {% if case.would_change %}
+                        <p><strong>À améliorer:</strong></p>
+                        <p class="text-muted">{{ case.would_change|linebreaks }}</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <a href="{% url 'journal:clinical_case_edit' case.pk %}" class="btn btn-primary">
+                    <i class="fas fa-edit me-1"></i> Modifier
+                </a>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fermer</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endfor %}
+
+<!-- Include the add modals here (same as before) -->
+<!-- Modal Ajouter Session Structurée -->
+<div class="modal fade" id="addStructuredModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title"><i class="fas fa-book me-2"></i>Ajouter une session d'étude structurée</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" action="{% url 'journal:structured_session_create' entry.date %}">
+                <div class="modal-body">
+                    {% csrf_token %}
+                    <!-- Add form fields here (same as before) -->
+                    <div class="alert alert-info mb-3">
+                        <i class="fas fa-info-circle me-2"></i>
+                        <strong>Type de session:</strong> Choisissez "Planification + Rapport" pour enregistrer à la fois vos prévisions et votre retour d'étude.
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Type de session</label>
+                        {{ structured_form.session_type }}
+                        <small class="text-muted d-block">Planification = vous prévoyez d'étudier, Rapport = vous avez déjà étudié</small>
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">Matière/Unité</label>
+                            {{ structured_form.unite }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">Chapitre</label>
+                            {{ structured_form.chapter }}
+                            <small class="text-muted">Sélectionnez d'abord une matière</small>
+                        </div>
+                    </div>
+                    
+                    <div class="card mb-3">
+                        <div class="card-header">
+                            <strong><i class="fas fa-calendar-alt me-2"></i>Planification (si applicable)</strong>
+                        </div>
+                        <div class="card-body">
+                            <div class="row mb-3">
+                                <div class="col-md-6">
+                                    <label>Date prévue</label>
+                                    {{ structured_form.planned_date }}
+                                </div>
+                                <div class="col-md-6">
+                                    <label>Temps prévu (minutes)</label>
+                                    {{ structured_form.planned_time }}
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <label>Priorité</label>
+                                    {{ structured_form.priority }}
+                                </div>
+                                <div class="col-md-6">
+                                    <label>Statut</label>
+                                    {{ structured_form.status }}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="card mb-3">
+                        <div class="card-header">
+                            <strong><i class="fas fa-chalkboard-teacher me-2"></i>Rapport d'étude (si déjà étudié)</strong>
+                        </div>
+                        <div class="card-body">
+                            <div class="row mb-3">
+                                <div class="col-md-6">
+                                    <label>Date d'étude</label>
+                                    {{ structured_form.study_date }}
+                                </div>
+                                <div class="col-md-6">
+                                    <label>Temps passé (minutes)</label>
+                                    {{ structured_form.time_spent }}
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label>Niveau de compréhension</label>
+                                {{ structured_form.understanding_level }}
+                            </div>
+                            <div class="mb-3">
+                                <label>Points clés retenus</label>
+                                {{ structured_form.key_takeaways }}
+                            </div>
+                            <div class="mb-3">
+                                <label>Questions restantes</label>
+                                {{ structured_form.questions_remaining }}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="card mb-3">
+                        <div class="card-header">
+                            <strong><i class="fas fa-stethoscope me-2"></i>Lien avec la clinique</strong>
+                        </div>
+                        <div class="card-body">
+                            <div class="mb-3 form-check">
+                                {{ structured_form.encountered_in_clinic }}
+                                <label class="form-check-label">Rencontré en clinique aujourd'hui</label>
+                            </div>
+                            <div class="mb-3">
+                                <label>Notes cliniques</label>
+                                {{ structured_form.clinical_notes }}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                    <button type="submit" class="btn btn-success">Ajouter</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Ajouter Session Externe -->
+<div class="modal fade" id="addExternalModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-info text-white">
+                <h5 class="modal-title"><i class="fas fa-external-link-alt me-2"></i>Ajouter une session d'étude externe</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" action="{% url 'journal:external_session_create' entry.date %}">
+                <div class="modal-body">
+                    {% csrf_token %}
+                    
+                    <div class="alert alert-info mb-3">
+                        <i class="fas fa-info-circle me-2"></i>
+                        <strong>Pour les ressources externes:</strong> Livres, vidéos, podcasts, articles scientifiques, etc.
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Type de session</label>
+                        {{ external_form.session_type }}
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">Matière</label>
+                            {{ external_form.subject }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">Sujet étudié</label>
+                            {{ external_form.topic }}
+                        </div>
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">Type de ressource</label>
+                            {{ external_form.resource_type }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">Nom de la ressource</label>
+                            {{ external_form.resource_name }}
+                        </div>
+                    </div>
+                    
+                    <div class="card mb-3">
+                        <div class="card-header">
+                            <strong><i class="fas fa-calendar-alt me-2"></i>Planification</strong>
+                        </div>
+                        <div class="card-body">
+                            <div class="row mb-3">
+                                <div class="col-md-6">
+                                    <label>Date prévue</label>
+                                    {{ external_form.planned_date }}
+                                </div>
+                                <div class="col-md-6">
+                                    <label>Temps prévu</label>
+                                    {{ external_form.planned_time }}
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <label>Priorité</label>
+                                    {{ external_form.priority }}
+                                </div>
+                                <div class="col-md-6">
+                                    <label>Statut</label>
+                                    {{ external_form.status }}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="card mb-3">
+                        <div class="card-header">
+                            <strong><i class="fas fa-chalkboard-teacher me-2"></i>Rapport d'étude</strong>
+                        </div>
+                        <div class="card-body">
+                            <div class="row mb-3">
+                                <div class="col-md-6">
+                                    <label>Date d'étude</label>
+                                    {{ external_form.study_date }}
+                                </div>
+                                <div class="col-md-6">
+                                    <label>Temps passé</label>
+                                    {{ external_form.time_spent }}
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label>Niveau de compréhension</label>
+                                {{ external_form.understanding_level }}
+                            </div>
+                            <div class="mb-3">
+                                <label>Résumé</label>
+                                {{ external_form.summary }}
+                            </div>
+                            <div class="mb-3">
+                                <label>Concepts clés</label>
+                                {{ external_form.key_concepts }}
+                            </div>
+                            <div class="mb-3">
+                                <label>Questions restantes</label>
+                                {{ external_form.questions_remaining }}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="card mb-3">
+                        <div class="card-header">
+                            <strong><i class="fas fa-stethoscope me-2"></i>Lien clinique</strong>
+                        </div>
+                        <div class="card-body">
+                            <div class="mb-3 form-check">
+                                {{ external_form.encountered_in_clinic }}
+                                <label>Rencontré en clinique</label>
+                            </div>
+                            <div class="mb-3">
+                                <label>Pertinence clinique</label>
+                                {{ external_form.clinical_relevance }}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                    <button type="submit" class="btn btn-info">Ajouter</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Ajouter Cas Clinique -->
+<div class="modal fade" id="addCaseModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-warning text-dark">
+                <h5 class="modal-title"><i class="fas fa-notes-medical me-2"></i>Ajouter un cas clinique</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" action="{% url 'journal:clinical_case_create' entry.date %}">
+                <div class="modal-body">
+                    {% csrf_token %}
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <label>Âge</label>
+                            {{ case_form.patient_age }}
+                        </div>
+                        <div class="col-md-4">
+                            <label>Genre</label>
+                            {{ case_form.patient_gender }}
+                        </div>
+                        <div class="col-md-4">
+                            <label>Complexité</label>
+                            {{ case_form.complexity }}
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label>Motif principal</label>
+                        {{ case_form.chief_complaint }}
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label>Histoire</label>
+                        {{ case_form.history }}
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label>Examen physique</label>
+                        {{ case_form.physical_findings }}
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label>Diagnostic différentiel</label>
+                        {{ case_form.differential_diagnosis }}
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label>Diagnostic final</label>
+                        {{ case_form.final_diagnosis }}
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label>Traitement</label>
+                        {{ case_form.treatment }}
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label>Points d'apprentissage</label>
+                        {{ case_form.learning_points }}
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                    <button type="submit" class="btn btn-warning">Ajouter</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Gestionnaire de changement de statut
+        const statusSelects = document.querySelectorAll('.status-select');
+        statusSelects.forEach(select => {
+            select.addEventListener('change', function() {
+                const sessionId = this.dataset.sessionId;
+                const sessionType = this.dataset.sessionType;
+                const newStatus = this.value;
+                
+                fetch('/journal/ajax/update-session-status/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': getCookie('csrftoken')
+                    },
+                    body: JSON.stringify({
+                        session_id: sessionId,
+                        session_type: sessionType,
+                        status: newStatus
+                    })
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        location.reload();
+                    } else {
+                        alert('Erreur lors de la mise à jour');
+                    }
+                });
+            });
+        });
+        
+        // Chargement des chapitres pour le formulaire structuré
+        const uniteSelect = document.querySelector('#addStructuredModal select[name="unite"]');
+        const chapterSelect = document.querySelector('#addStructuredModal select[name="chapter"]');
+        
+        if (uniteSelect && chapterSelect) {
+            function loadChapters() {
+                const uniteId = uniteSelect.value;
+                if (uniteId) {
+                    fetch(`/journal/ajax/get-chapters/?unite_id=${uniteId}`)
+                        .then(response => response.json())
+                        .then(data => {
+                            chapterSelect.innerHTML = '<option value="">---------</option>';
+                            data.chapters.forEach(chapter => {
+                                const option = document.createElement('option');
+                                option.value = chapter.id;
+                                option.textContent = chapter.title;
+                                chapterSelect.appendChild(option);
+                            });
+                        });
+                } else {
+                    chapterSelect.innerHTML = '<option value="">---------</option>';
+                }
+            }
+            
+            uniteSelect.addEventListener('change', loadChapters);
+            if (uniteSelect.value) loadChapters();
+        }
+    });
+
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+</script>
+{% endblock %}

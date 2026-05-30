@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>PDF Extractor to Word</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 600px;
+            margin: 40px auto;
+            padding: 20px;
+            background: #f8f9fa;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #2c3e50;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #495057;
+        }
+        input[type="file"] {
+            width: 100%;
+            padding: 10px;
+            border: 2px dashed #6c757d;
+            border-radius: 5px;
+            background: #f8f9fa;
+            cursor: pointer;
+        }
+        select, input[type="checkbox"] {
+            margin-bottom: 10px;
+        }
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        .ocr-options {
+            margin-left: 20px;
+            padding: 10px;
+            background: #f0f8ff;
+            border-radius: 5px;
+            display: none;
+        }
+        .ocr-options.active {
+            display: block;
+        }
+        button {
+            width: 100%;
+            padding: 12px;
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        .error {
+            color: #dc3545;
+            font-size: 14px;
+            margin-top: 5px;
+        }
+        .features {
+            margin-top: 30px;
+            padding: 15px;
+            background: #e7f3ff;
+            border-radius: 5px;
+        }
+        .features h3 {
+            margin-top: 0;
+            color: #0056b3;
+        }
+        .mode-selector {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .mode-btn {
+            flex: 1;
+            padding: 10px;
+            text-align: center;
+            background: #e9ecef;
+            border: 2px solid transparent;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        .mode-btn.active {
+            background: #007bff;
+            color: white;
+            border-color: #0056b3;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>PDF to Word Extractor</h1>
+        
+        <div class="mode-selector">
+            <div class="mode-btn active" id="mode-standard">Standard PDF</div>
+            <div class="mode-btn" id="mode-ocr">Scanned/Image PDF</div>
+        </div>
+        
+        <form method="post" enctype="multipart/form-data" id="upload-form">
+            {% csrf_token %}
+            
+            <div class="form-group">
+                <label for="id_original_file">Select PDF File:</label>
+                {{ form.original_file }}
+                {% if form.original_file.errors %}
+                    <div class="error">{{ form.original_file.errors }}</div>
+                {% endif %}
+            </div>
+            
+            <!-- Hidden field for document type (always PDF) -->
+            {{ form.document_type.as_hidden }}
+            
+            <!-- OCR Options (hidden by default) -->
+            <div id="ocr-options" class="ocr-options">
+                <div class="checkbox-group">
+                    <input type="checkbox" name="use_ocr" id="id_use_ocr">
+                    <label for="id_use_ocr">Use OCR (for scanned documents)</label>
+                </div>
+                
+                <div class="form-group" id="language-option" style="display: none;">
+                    <label for="id_ocr_language">OCR Language:</label>
+                    <select name="ocr_language" id="id_ocr_language">
+                        <option value="eng">English</option>
+                        <option value="fra">French</option>
+                        <option value="spa">Spanish</option>
+                        <option value="deu">German</option>
+                        <option value="ita">Italian</option>
+                        <option value="por">Portuguese</option>
+                    </select>
+                </div>
+
+            </div>
+            <!-- Inside the form, after the file input -->
+            <div class="form-group">
+                {{ form.detect_headings.label_tag }}
+                {{ form.detect_headings }}
+                <small class="form-text text-muted">{{ form.detect_headings.help_text }}</small>
+            </div>
+            <div class="form-group" id="heading-patterns-group" style="display: none;">
+                {{ form.heading_patterns.label_tag }}
+                {{ form.heading_patterns }}
+                <small class="form-text text-muted">{{ form.heading_patterns.help_text }}</small>
+            </div>
+
+
+            
+            <button type="submit" id="submit-btn">Extract to Word Document</button>
+        </form>
+        
+        <div class="features">
+            <h3 id="mode-title">Standard PDF Features:</h3>
+            <div id="standard-features">
+                <ul>
+                    <li>Extracts text line by line (no page numbers)</li>
+                    <li>Preserves tables with original structure</li>
+                    <li>Extracts and embeds images directly</li>
+                    <li>Maintains formatting in Word document</li>
+                </ul>
+            </div>
+            <div id="ocr-features" style="display: none;">
+                <ul>
+                    <li>Uses Optical Character Recognition (OCR)</li>
+                    <li>Extracts text from scanned documents</li>
+                    <li>Detects tables using layout analysis</li>
+                    <li>Multiple language support</li>
+                    <li>Image preprocessing for better accuracy</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const standardBtn = document.getElementById('mode-standard');
+            const ocrBtn = document.getElementById('mode-ocr');
+            const ocrOptions = document.getElementById('ocr-options');
+            const standardFeatures = document.getElementById('standard-features');
+            const ocrFeatures = document.getElementById('ocr-features');
+            const modeTitle = document.getElementById('mode-title');
+            const submitBtn = document.getElementById('submit-btn');
+            const useOcrCheckbox = document.getElementById('id_use_ocr');
+            const languageOption = document.getElementById('language-option');
+            
+            standardBtn.addEventListener('click', function() {
+                standardBtn.classList.add('active');
+                ocrBtn.classList.remove('active');
+                ocrOptions.classList.remove('active');
+                standardFeatures.style.display = 'block';
+                ocrFeatures.style.display = 'none';
+                modeTitle.textContent = 'Standard PDF Features:';
+                submitBtn.textContent = 'Extract to Word Document';
+            });
+            
+            ocrBtn.addEventListener('click', function() {
+                ocrBtn.classList.add('active');
+                standardBtn.classList.remove('active');
+                ocrOptions.classList.add('active');
+                standardFeatures.style.display = 'none';
+                ocrFeatures.style.display = 'block';
+                modeTitle.textContent = 'Scanned PDF Features:';
+                submitBtn.textContent = 'Extract with OCR';
+            });
+            
+            useOcrCheckbox.addEventListener('change', function() {
+                if (this.checked) {
+                    languageOption.style.display = 'block';
+                } else {
+                    languageOption.style.display = 'none';
+                }
+            });
+        });
+
+    document.getElementById('id_detect_headings').addEventListener('change', function(e) {
+        document.getElementById('heading-patterns-group').style.display = e.target.checked ? 'block' : 'none';
+    });
+    // Trigger on page load if already checked
+    if (document.getElementById('id_detect_headings').checked) {
+        document.getElementById('heading-patterns-group').style.display = 'block';
+    }
+</script>
+</body>
+</html>

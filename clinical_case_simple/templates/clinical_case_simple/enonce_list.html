@@ -1,0 +1,223 @@
+{% extends 'base.html' %}
+
+{% block title %}Liste des Cas Cliniques{% endblock %}
+
+{% block content %}
+<!-- Navigation -->
+<nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+    <div class="container">
+        
+        <div class="collapse navbar-collapse" id="navbarNav">
+            <ul class="navbar-nav me-auto">
+                <li class="nav-item">
+                    <a class="nav-link" href="{% url 'clinical_case_simple:enonce_list' %}">
+                        <i class="bi bi-list-task"></i> Tous les cas
+                    </a>
+                </li>
+                
+                {% if user.is_staff %}
+                <li class="nav-item">
+                    <a class="nav-link" href="{% url 'clinical_case_simple:enonce_create' %}">
+                        <i class="bi bi-plus-circle"></i> Nouveau cas
+                    </a>
+                </li>
+                {% endif %}
+
+            </ul>
+        </div>
+    </div>
+</nav>
+
+<div class="row">
+    <div class="col-12">
+        <!-- Header -->
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1><i class="bi bi-list-task"></i> Cas Cliniques</h1>
+            {% if user.is_staff %}
+            <a href="{% url 'clinical_case_simple:enonce_create' %}" class="btn btn-primary">
+                <i class="bi bi-plus-lg"></i> Nouveau cas
+            </a>
+            {% endif %}
+        </div>
+
+        <!-- Filters -->
+        <div class="card mb-4">
+            <div class="card-body">
+                <form method="get" class="row g-3">
+                    <div class="col-md-4">
+                        <label for="niveau" class="form-label">Niveau</label>
+                        <select name="niveau" id="niveau" class="form-select">
+                            <option value="">Tous les niveaux</option>
+                            {% for value, label in LEVEL_CHOICES %}
+                                {% if value %}
+                                <option value="{{ value }}" {% if niveau_filter == value %}selected{% endif %}>
+                                    {{ label }}
+                                </option>
+                                {% endif %}
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="specialite" class="form-label">Spécialité</label>
+                        <input type="text" name="specialite" id="specialite" 
+                               class="form-control" placeholder="Spécialité..."
+                               value="{{ specialite_filter }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label for="search" class="form-label">Recherche</label>
+                        <input type="text" name="search" id="search" 
+                               class="form-control" placeholder="Mot-clé..."
+                               value="{{ search_term }}">
+                    </div>
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-filter"></i> Filtrer
+                        </button>
+                        <a href="{% url 'clinical_case_simple:enonce_list' %}" class="btn btn-secondary">
+                            <i class="bi bi-x-circle"></i> Réinitialiser
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Enoncés List -->
+        {% if enonces %}
+            {% for enonce in enonces %}
+            <div class="card mb-3">
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-8">
+                            <h5 class="card-title">
+                                <a href="{% url 'clinical_case_simple:enonce_detail' enonce.pk %}" 
+                                   class="text-decoration-none">
+                                    Cas #{{ enonce.id }}
+                                </a>
+                                {% if not enonce.publié %}
+                                <span class="badge bg-warning text-dark ms-2">
+                                    <i class="bi bi-eye-slash"></i> Non publié
+                                </span>
+                                {% endif %}
+                            </h5>
+                            <p class="card-text">{{ enonce.anonce_du_sujet|truncatewords:50 }}</p>
+                            
+                            <div class="mt-3">
+                                {% if enonce.specialté %}
+                                <span class="badge bg-secondary me-2">
+                                    <i class="bi bi-tag"></i> {{ enonce.specialté }}
+                                </span>
+                                {% endif %}
+                                
+                                <span class="badge bg-primary me-2">
+                                    <i class="bi bi-mortarboard"></i> {{ enonce.niveau_cible }}
+                                </span>
+                                
+                                <small class="text-muted">
+                                    <i class="bi bi-person"></i> 
+                                    {% if enonce.auteur %}
+                                        {{ enonce.auteur.username }}
+                                    {% else %}
+                                        Anonyme
+                                    {% endif %}
+                                </small>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-4">
+                            <div class="d-flex flex-column h-100 justify-content-between">
+                                <div class="text-md-end mb-2">
+                                    <small class="text-muted">
+                                        <i class="bi bi-calendar"></i> {{ enonce.crée_le|date:"d/m/Y H:i" }}
+                                    </small>
+                                </div>
+                                
+                                {% if user.is_staff %}
+                                <div class="btn-group w-100">
+                                    <a href="{% url 'clinical_case_simple:enonce_detail' enonce.pk %}" 
+                                       class="btn btn-outline-primary btn-sm">
+                                        <i class="bi bi-eye"></i> Voir
+                                    </a>
+                                    <a href="{% url 'clinical_case_simple:enonce_update' enonce.pk %}" 
+                                       class="btn btn-outline-secondary btn-sm">
+                                        <i class="bi bi-pencil"></i> Modifier
+                                    </a>
+                                    <a href="{% url 'clinical_case_simple:enonce_delete' enonce.pk %}" 
+                                       class="btn btn-outline-danger btn-sm">
+                                        <i class="bi bi-trash"></i> Supprimer
+                                    </a>
+                                </div>
+                                {% else %}
+                                <a href="{% url 'clinical_case_simple:enonce_detail' enonce.pk %}" 
+                                   class="btn btn-primary btn-sm w-100">
+                                    <i class="bi bi-eye"></i> Consulter ce cas
+                                </a>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+
+            <!-- Pagination -->
+            {% if page_obj.paginator.num_pages > 1 %}
+            <nav aria-label="Page navigation">
+                <ul class="pagination justify-content-center">
+                    {% if page_obj.has_previous %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page=1{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">
+                            <i class="bi bi-chevron-double-left"></i>
+                        </a>
+                    </li>
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">
+                            <i class="bi bi-chevron-left"></i>
+                        </a>
+                    </li>
+                    {% endif %}
+
+                    {% for num in page_obj.paginator.page_range %}
+                        {% if page_obj.number == num %}
+                        <li class="page-item active">
+                            <span class="page-link">{{ num }}</span>
+                        </li>
+                        {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ num }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">
+                                {{ num }}
+                            </a>
+                        </li>
+                        {% endif %}
+                    {% endfor %}
+
+                    {% if page_obj.has_next %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.next_page_number }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">
+                            <i class="bi bi-chevron-right"></i>
+                        </a>
+                    </li>
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}{% for key, value in request.GET.items %}{% if key != 'page' %}&{{ key }}={{ value }}{% endif %}{% endfor %}">
+                            <i class="bi bi-chevron-double-right"></i>
+                        </a>
+                    </li>
+                    {% endif %}
+                </ul>
+            </nav>
+            {% endif %}
+
+        {% else %}
+            <div class="alert alert-info text-center">
+                <i class="bi bi-info-circle display-4 d-block mb-3"></i>
+                <h4>Aucun cas clinique trouvé</h4>
+                <p>Essayez de modifier vos critères de recherche ou créez un nouveau cas.</p>
+                {% if user.is_staff %}
+                <a href="{% url 'clinical_case_simple:enonce_create' %}" class="btn btn-primary">
+                    <i class="bi bi-plus-lg"></i> Créer un nouveau cas
+                </a>
+                {% endif %}
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

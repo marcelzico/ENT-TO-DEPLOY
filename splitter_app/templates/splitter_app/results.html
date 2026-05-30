@@ -1,0 +1,51 @@
+{% extends 'splitter_app/base.html' %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h3>Split Results</h3>
+        <p class="mb-0">Original: {{ original_document.file_name }}</p>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Split Name</th>
+                        <th>Pages</th>
+                        <th>File</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for split in splits %}
+                    <tr>
+                        <td>{{ split.split_name }}</td>
+                        <td>{{ split.start_page }} - {{ split.end_page }}</td>
+                        <td>{{ split.split_file.name|slice:"-30:" }}</td>
+                        <td>
+                            <a href="{% url 'splitter_app:download_split' split.id %}" class="btn btn-sm btn-primary">
+                                Download
+                            </a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="4" class="text-center">No splits created yet.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        
+        <div class="mt-3">
+            <a href="{% url 'splitter_app:preview_split' original_document.id %}" class="btn btn-outline-secondary">
+                Split Again
+            </a>
+            <a href="{% url 'splitter_app:upload_document' %}" class="btn btn-primary">
+                Upload New Document
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

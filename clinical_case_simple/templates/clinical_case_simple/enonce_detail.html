@@ -1,0 +1,353 @@
+{% extends 'base.html' %}
+
+{% block title %}Cas #{{ enonce.id }}{% endblock %}
+
+{% block content %}
+<!-- Navigation -->
+<nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+    <div class="container">
+        <div class="collapse navbar-collapse" id="navbarNav">
+            <ul class="navbar-nav me-auto">
+                <li class="nav-item">
+                    <a class="nav-link" href="{% url 'clinical_case_simple:enonce_list' %}">
+                        <i class="bi bi-list-task"></i> Tous les cas
+                    </a>
+                </li>
+                
+                {% if user.is_staff %}
+                <li class="nav-item">
+                    <a class="nav-link" href="{% url 'clinical_case_simple:enonce_create' %}">
+                        <i class="bi bi-plus-circle"></i> Nouveau cas
+                    </a>
+                </li>
+                {% endif %}
+            </ul>
+        </div>
+    </div>
+</nav>
+
+<!-- Add this after the main enonce card in enonce_detail.html -->
+{% if enonce.publié or user.is_staff %}
+<div class="card mb-4">
+    <div class="card-body text-center">
+        <h4 class="card-title mb-3">
+            <i class="bi bi-clipboard-check text-primary"></i> Tester vos connaissances
+        </h4>
+        <p class="card-text mb-4">
+            Évaluez votre compréhension de ce cas clinique avec un examen interactif.
+        </p>
+        <a href="{% url 'clinical_case_simple:examen_start' enonce.pk %}" 
+           class="btn btn-primary btn-lg">
+            <i class="bi bi-play-circle"></i> Passer l'examen
+        </a>
+        <div class="mt-3">
+            <small class="text-muted">
+                {{ total_questions }} questions • Temps estimé : 30-45 min
+            </small>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<div class="row">
+    <div class="col-lg-10 mx-auto">
+        <!-- Enoncé Header -->
+        <div class="card mb-4">
+            <div class="card-header bg-primary text-white">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h3 class="mb-0">
+                        <i class="bi bi-clipboard-pulse"></i> Cas Clinique #{{ enonce.id }}
+                    </h3>
+                    <div>
+                        {% if not enonce.publié %}
+                        <span class="badge bg-warning">
+                            <i class="bi bi-eye-slash"></i> Non publié
+                        </span>
+                        {% endif %}
+                        {% if user.is_staff %}
+                        <a href="{% url 'clinical_case_simple:enonce_update' enonce.pk %}" 
+                           class="btn btn-light btn-sm ms-2">
+                            <i class="bi bi-pencil"></i> Modifier
+                        </a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            <div class="card-body">
+                <!-- Metadata -->
+                <div class="row mb-4">
+                    <div class="col-md-6">
+                        <p><strong>Niveau :</strong> 
+                            <span class="badge bg-primary">{{ enonce.niveau_cible }}</span>
+                        </p>
+                        {% if enonce.specialté %}
+                        <p><strong>Spécialité :</strong> 
+                            <span class="badge bg-secondary">{{ enonce.specialté }}</span>
+                        </p>
+                        {% endif %}
+                    </div>
+                    <div class="col-md-6">
+                        <p><strong>Auteur :</strong> 
+                            {% if enonce.auteur %}
+                                {{ enonce.auteur.username }}
+                            {% else %}
+                                Anonyme
+                            {% endif %}
+                        </p>
+                        <p><strong>Créé le :</strong> {{ enonce.crée_le|date:"d/m/Y H:i" }}</p>
+                    </div>
+                </div>
+                
+                <!-- Annonce du sujet -->
+                <div class="mb-4">
+                    <h5 class="text-primary">
+                        <i class="bi bi-chat-left-text"></i> Annonce du sujet
+                    </h5>
+                    <div class="p-3 bg-light rounded">
+                        {{ enonce.anonce_du_sujet|linebreaks }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Illustrations -->
+        {% if illustrations %}
+        <div class="card mb-4">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0">
+                    <i class="bi bi-images"></i> Illustrations ({{ illustrations|length }})
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    {% for illustration in illustrations %}
+                    <div class="col-md-6 mb-3">
+                        <div class="card">
+                            <img src="{{ illustration.image.url }}" 
+                                 class="card-img-top" 
+                                 alt="{{ illustration.légende|default:'Illustration' }}"
+                                 style="max-height: 300px; object-fit: contain;">
+                            {% if illustration.légende %}
+                            <div class="card-footer">
+                                <small class="text-muted">{{ illustration.légende }}</small>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Questions/Réponses -->
+        {% if questions_reponses %}
+        <div class="card mb-4">
+            <div class="card-header" style="border-left: 4px solid #0d6efd; background-color: #f8f9fa;">
+                <h5 class="mb-0">
+                    <i class="bi bi-question-circle text-primary"></i> 
+                    Questions/Réponses ({{ questions_reponses|length }})
+                </h5>
+            </div>
+            <div class="card-body">
+                {% for qr in questions_reponses %}
+                <div class="card question-card mb-3">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <h6 class="card-title mb-0">Question {{ forloop.counter }}</h6>
+                            <span class="badge {% if qr.dificulté == 'Facile' %}bg-success{% elif qr.dificulté == 'Difficile' %}bg-danger{% else %}bg-warning{% endif %}">
+                                {{ qr.dificulté }}
+                            </span>
+                        </div>
+                        <p class="card-text"><strong>Q:</strong> {{ qr.question }}</p>
+                        
+                        <!-- Réponse (collapsible) -->
+                        <div class="mt-3">
+                            <button class="btn btn-outline-primary btn-sm" type="button" 
+                                    data-bs-toggle="collapse" 
+                                    data-bs-target="#reponse-{{ qr.id }}">
+                                <i class="bi bi-eye"></i> Voir la réponse
+                            </button>
+                            
+                            <div class="collapse mt-2" id="reponse-{{ qr.id }}">
+                                <div class="card card-body">
+                                    <p><strong>Réponse :</strong></p>
+                                    <p>{{ qr.réponse|linebreaks }}</p>
+                                    
+                                    {% if qr.explication %}
+                                    <p><strong>Explication :</strong></p>
+                                    <p class="text-muted">{{ qr.explication|linebreaks }}</p>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- QCM -->
+        {% if qcms %}
+        <div class="card mb-4">
+            <div class="card-header" style="border-left: 4px solid #198754; background-color: #f8f9fa;">
+                <h5 class="mb-0">
+                    <i class="bi bi-list-check text-success"></i> 
+                    Questions à Choix Multiple ({{ qcms|length }})
+                </h5>
+            </div>
+            <div class="card-body">
+                {% for qcm in qcms %}
+                <div class="card qcm-card mb-3">
+                    <div class="card-body">
+                        <h6 class="card-title mb-3">QCM {{ forloop.counter }}: {{ qcm.question }}</h6>
+                        
+                        <div class="mb-3">
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" disabled>
+                                <label class="form-check-label">
+                                    <strong>A.</strong> {{ qcm.option1 }}
+                                </label>
+                            </div>
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" disabled>
+                                <label class="form-check-label">
+                                    <strong>B.</strong> {{ qcm.option2 }}
+                                </label>
+                            </div>
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" disabled>
+                                <label class="form-check-label">
+                                    <strong>C.</strong> {{ qcm.option3 }}
+                                </label>
+                            </div>
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" disabled>
+                                <label class="form-check-label">
+                                    <strong>D.</strong> {{ qcm.option4 }}
+                                </label>
+                            </div>
+                            {% if qcm.option5 %}
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" disabled>
+                                <label class="form-check-label">
+                                    <strong>E.</strong> {{ qcm.option5 }}
+                                </label>
+                            </div>
+                            {% endif %}
+                        </div>
+                        
+                        <!-- Réponses (collapsible) -->
+                        <div>
+                            <button class="btn btn-outline-success btn-sm" type="button" 
+                                    data-bs-toggle="collapse" 
+                                    data-bs-target="#qcm-reponse-{{ qcm.id }}">
+                                <i class="bi bi-eye"></i> Voir les réponses
+                            </button>
+                            
+                            <div class="collapse mt-2" id="qcm-reponse-{{ qcm.id }}">
+                                <div class="card card-body">
+                                    <p><strong>Réponses correctes :</strong></p>
+                                    <p>
+                                        {{ qcm.réponse1 }}
+                                        {% if qcm.réponse2 %}, {{ qcm.réponse2 }}{% endif %}
+                                        {% if qcm.réponse3 %}, {{ qcm.réponse3 }}{% endif %}
+                                    </p>
+                                    
+                                    {% if qcm.explication %}
+                                    <p><strong>Explication :</strong></p>
+                                    <p class="text-muted">{{ qcm.explication|linebreaks }}</p>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Vrai/Faux -->
+        {% if vrai_faux %}
+        <div class="card mb-4">
+            <div class="card-header" style="border-left: 4px solid #dc3545; background-color: #f8f9fa;">
+                <h5 class="mb-0">
+                    <i class="bi bi-check2-circle text-danger"></i> 
+                    Vrai/Faux ({{ vrai_faux|length }})
+                </h5>
+            </div>
+            <div class="card-body">
+                {% for vf in vrai_faux %}
+                <div class="card vf-card mb-3">
+                    <div class="card-body">
+                        <h6 class="card-title mb-3">Affirmation {{ forloop.counter }}: {{ vf.question }}</h6>
+                        
+                        <!-- Réponse (collapsible) -->
+                        <div>
+                            <button class="btn btn-outline-danger btn-sm" type="button" 
+                                    data-bs-toggle="collapse" 
+                                    data-bs-target="#vf-reponse-{{ vf.id }}">
+                                <i class="bi bi-eye"></i> Voir la réponse
+                            </button>
+                            
+                            <div class="collapse mt-2" id="vf-reponse-{{ vf.id }}">
+                                <div class="card card-body">
+                                    <p>
+                                        <strong>Cette affirmation est :</strong>
+                                        {% if vf.réponse %}
+                                        <span class="badge bg-success">VRAIE</span>
+                                        {% else %}
+                                        <span class="badge bg-danger">FAUSSE</span>
+                                        {% endif %}
+                                    </p>
+                                    
+                                    {% if vf.explication %}
+                                    <p><strong>Explication :</strong></p>
+                                    <p class="text-muted">{{ vf.explication|linebreaks }}</p>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Back Button -->
+        <div class="text-center mt-4">
+            <a href="{% url 'clinical_case_simple:enonce_list' %}" class="btn btn-secondary">
+                <i class="bi bi-arrow-left"></i> Retour à la liste
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Auto-expand first question if only one exists
+$(document).ready(function() {
+    // For Questions/Réponses
+    var qrCount = {{ questions_reponses|length }};
+    if (qrCount === 1) {
+        $('#reponse-{{ questions_reponses.0.id }}').addClass('show');
+    }
+    
+    // For QCMs
+    var qcmCount = {{ qcms|length }};
+    if (qcmCount === 1) {
+        $('#qcm-reponse-{{ qcms.0.id }}').addClass('show');
+    }
+    
+    // For Vrai/Faux
+    var vfCount = {{ vrai_faux|length }};
+    if (vfCount === 1) {
+        $('#vf-reponse-{{ vrai_faux.0.id }}').addClass('show');
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,88 @@
+<!-- handler/templates/handler/document_list_by_unite.html -->
+{% extends 'base.html' %}
+{% block content %}
+<div class="container mt-4">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'handler:level_list' %}">Niveaux</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'handler:unite_list' level=level %}">{{ level_display }}</a></li>
+            <li class="breadcrumb-item active" aria-current="page">{{ unite }}</li>
+        </ol>
+    </nav>
+
+    <!-- 🔍 DEBUG INFO (remove after fixing) -->
+    {% comment %} <div class="alert alert-info">
+        <h5>Debug Information</h5>
+        <p><strong>Niveau recherché:</strong> "{{ level }}" (longueur {{ level|length }})</p>
+        <p><strong>Unité recherchée:</strong> "{{ unite }}" (longueur {{ unite|length }})</p>
+        <p><strong>Documents trouvés:</strong> {{ documents|length }}</p>
+        {% if used_fallback %}
+            <p class="text-warning">⚠️ Aucun document avec une correspondance exacte – affichage des documents contenant "{{ unite }}" (insensible à la casse).</p>
+        {% endif %}
+        <hr>
+        <p><strong>Premiers 20 documents du niveau {{ level }} (pour comparaison) :</strong></p>
+        <ul>
+        {% for doc in all_for_level %}
+            <li>
+                <strong>ID {{ doc.id }}</strong> – 
+                Unité: "{{ doc.unite }}" (longueur {{ doc.unite|length }}) – 
+                Fichier: {{ doc.original_filename }}
+            </li>
+        {% empty %}
+            <li>Aucun document trouvé pour ce niveau.</li>
+        {% endfor %}
+        </ul>
+    </div> {% endcomment %}
+    <!-- END DEBUG -->
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2>Documents - {{ unite }}</h2>
+        <a href="{% url 'handler:upload_document' %}" class="btn btn-primary">Upload New</a>
+    </div>
+
+    {% if documents %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th>Fichier</th>
+                        <th>Date</th>
+                        <th>Statut</th>
+                        <th>Chapitres</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for doc in documents %}
+                    <tr>
+                        <td>{{ doc.original_filename }}</td>
+                        <td>{{ doc.uploaded_at|date:"Y-m-d H:i" }}</td>
+                        <td>
+                            {% if doc.processing_status == 'COMPLETED' %}
+                                <span class="badge bg-success">Complété</span>
+                            {% elif doc.processing_status == 'PROCESSING' %}
+                                <span class="badge bg-info">En cours</span>
+                            {% elif doc.processing_status == 'FAILED' %}
+                                <span class="badge bg-danger">Échec</span>
+                            {% else %}
+                                <span class="badge bg-secondary">En attente</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ doc.total_chapters }}</td>
+                        <td>
+                            {% if doc.processing_status == 'COMPLETED' %}
+                                <a href="{% url 'handler:chapter_list' doc.id %}" class="btn btn-sm btn-success">
+                                    Voir chapitres
+                                </a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="text-muted">Aucun document trouvé pour cette unité.</p>
+    {% endif %}
+</div>
+{% endblock %}

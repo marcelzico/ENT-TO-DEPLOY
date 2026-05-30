@@ -1,0 +1,199 @@
+{% extends 'splitter_app/base.html' %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-10">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h3 class="mb-0"><i class="bi bi-cloud-upload"></i> Upload Large Document</h3>
+                <p class="mb-0">Maximum file size: 300MB</p>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-info">
+                    <h5><i class="bi bi-info-circle"></i> Large File Handling</h5>
+                    <ul class="mb-0">
+                        <li>Files up to 300MB are supported</li>
+                        <li>Processing happens in the background</li>
+                        <li>You can continue working while files process</li>
+                        <li>Progress is saved - you can return later</li>
+                        <li>Recommended for PDF files only</li>
+                    </ul>
+                </div>
+                
+                <form id="largeUploadForm" method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    
+                    <div class="mb-4">
+                        <label class="form-label h5">Select Document</label>
+                        <div class="input-group">
+                            <input type="file" 
+                                   class="form-control form-control-lg" 
+                                   id="largeFileInput"
+                                   name="original_file"
+                                   accept=".pdf,.docx,.pptx"
+                                   required>
+                        </div>
+                        <div class="form-text">
+                            Supported formats: PDF, DOCX, PPTX. For best results with large files, use PDF format.
+                        </div>
+                    </div>
+                    
+                    <div id="fileInfo" class="mb-4" style="display: none;">
+                        <div class="card">
+                            <div class="card-body">
+                                <h5>File Information</h5>
+                                <p><strong>Filename:</strong> <span id="fileName">-</span></p>
+                                <p><strong>Size:</strong> <span id="fileSize">-</span></p>
+                                <p><strong>Estimated Processing Time:</strong> <span id="processingTime">-</span></p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div id="uploadProgress" class="mb-4" style="display: none;">
+                        <div class="card">
+                            <div class="card-body">
+                                <h5>Upload Progress</h5>
+                                <div class="progress" style="height: 30px;">
+                                    <div id="uploadProgressBar" class="progress-bar progress-bar-striped progress-bar-animated" 
+                                         role="progressbar" style="width: 0%">
+                                        0%
+                                    </div>
+                                </div>
+                                <p class="mt-2 mb-0" id="uploadStatus">Starting upload...</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary btn-lg" id="uploadBtn">
+                            <i class="bi bi-upload"></i> Upload & Process
+                        </button>
+                        <a href="{% url 'splitter_app:upload_document' %}" class="btn btn-outline-secondary">
+                            <i class="bi bi-arrow-left"></i> Use Standard Upload (Small Files)
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <div class="card mt-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-lightbulb"></i> Tips for Large Documents</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6>Before Uploading:</h6>
+                        <ul>
+                            <li>Optimize PDFs to reduce file size</li>
+                            <li>Remove unnecessary pages</li>
+                            <li>Compress images within the document</li>
+                            <li>Split very large documents manually first</li>
+                        </ul>
+                    </div>
+                    <div class="col-md-6">
+                        <h6>During Processing:</h6>
+                        <ul>
+                            <li>Stay on this page until upload completes</li>
+                            <li>You can leave once processing starts</li>
+                            <li>Check "My Documents" for progress</li>
+                            <li>Processing continues in background</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Get CSRF token from cookie
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+    
+    const csrftoken = getCookie('csrftoken');
+    
+    document.getElementById('largeUploadForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        const fileInput = document.getElementById('largeFileInput');
+        const file = fileInput.files[0];
+        
+        if (!file) {
+            alert('Please select a file to upload.');
+            return;
+        }
+        
+        // Check file size
+        const maxSize = 300 * 1024 * 1024; // 300MB
+        if (file.size > maxSize) {
+            alert(`File size must be under 300MB. Your file is ${(file.size/(1024*1024)).toFixed(2)}MB`);
+            return;
+        }
+        
+        // Disable form and show progress
+        const uploadBtn = document.getElementById('uploadBtn');
+        uploadBtn.disabled = true;
+        uploadBtn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Uploading...';
+        
+        document.getElementById('uploadProgress').style.display = 'block';
+        
+        // Create FormData
+        const formData = new FormData();
+        formData.append('original_file', file);
+        
+        // Use fetch with proper headers
+        fetch('{% url "splitter_app:upload_large_document" %}', {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'X-CSRFToken': csrftoken,
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+        })
+        .then(response => {
+            console.log('Response status:', response.status);
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            console.log('Response data:', data);
+            if (data.success) {
+                // Success - redirect to preview page
+                window.location.href = `{% url 'splitter_app:preview_split' 0 %}`.replace('/0/', `/${data.document_id}/`);
+            } else {
+                alert('Upload failed: ' + data.error);
+                resetForm();
+            }
+        })
+        .catch(error => {
+            console.error('Upload error:', error);
+            alert('Upload failed: ' + error.message);
+            resetForm();
+        });
+    });
+    
+    function resetForm() {
+        const uploadBtn = document.getElementById('uploadBtn');
+        uploadBtn.disabled = false;
+        uploadBtn.innerHTML = '<i class="bi bi-upload"></i> Upload & Process';
+        document.getElementById('uploadProgress').style.display = 'none';
+    }
+</script>
+{% endblock %}

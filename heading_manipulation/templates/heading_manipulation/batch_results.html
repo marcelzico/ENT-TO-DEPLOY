@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container mt-4">
+  <h2>Batch Processing Results</h2>
+  {% if documents %}
+    <p>{{ documents|length }} document(s) processed successfully.</p>
+    <table class="table table-striped">
+      <thead>
+        <tr>
+          <th>File</th>
+          <th>Process Type</th>
+          <th>Processed At</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for doc in documents %}
+        <tr>
+          <td>{{ doc.original_file.name }}</td>
+          <td>{{ doc.get_process_type_display }}</td>
+          <td>{{ doc.processed_at }}</td>
+          <td>
+            <a href="{% url 'heading_manipulation:process_detail' doc.pk %}" class="btn btn-sm btn-info">View Details</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p>No documents were processed in the last batch.</p>
+  {% endif %}
+  <a href="{% url 'heading_manipulation:upload_multiple' %}" class="btn btn-primary">Upload Another Batch</a>
+  <a href="{% url 'heading_manipulation:home' %}" class="btn btn-secondary">Home</a>
+</div>
+{% endblock %}

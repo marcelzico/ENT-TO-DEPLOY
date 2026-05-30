@@ -1,0 +1,1018 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<!-- Navigation -->
+<nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+    <div class="container">
+        
+        <div class="collapse navbar-collapse" id="navbarNav">
+            <ul class="navbar-nav me-auto">
+                <li class="nav-item">
+                    <a class="nav-link" href="{% url 'clinical_case_simple:enonce_list' %}">
+                        <i class="bi bi-list-task"></i> Tous les cas
+                    </a>
+                </li>
+                
+                {% if user.is_staff %}
+                <li class="nav-item">
+                    <a class="nav-link" href="{% url 'clinical_case_simple:enonce_create' %}">
+                        <i class="bi bi-plus-circle"></i> Nouveau cas
+                    </a>
+                </li>
+                {% endif %}
+            </ul>
+        </div>
+    </div>
+</nav>
+
+<div class="row">
+    <div class="col-12">
+        <!-- Header -->
+        <div class="card mb-4">
+            <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                <h3 class="mb-0">
+                    <i class="bi bi-clipboard-plus"></i> {{ title }}
+                </h3>
+                {% if action == 'update' %}
+                <a href="{% url 'clinical_case_simple:enonce_detail' enonce.pk %}" 
+                   class="btn btn-light btn-sm">
+                    <i class="bi bi-eye"></i> Voir le cas
+                </a>
+                {% endif %}
+            </div>
+            <div class="card-body bg-light">
+                <div class="alert alert-info mb-0">
+                    <i class="bi bi-info-circle"></i>
+                    Tous les éléments du cas clinique peuvent être ajoutés/modifiés sur cette page. 
+                    Faites défiler vers le bas pour voir toutes les sections.
+                </div>
+            </div>
+        </div>
+
+        <!-- Progress Indicator -->
+        <div class="card mb-4 d-none d-md-block">
+            <div class="card-body">
+                <div class="progress-steps">
+                    <div class="step active">
+                        <div class="step-number">1</div>
+                        <div class="step-label">Énoncé</div>
+                    </div>
+                    <div class="step">
+                        <div class="step-number">2</div>
+                        <div class="step-label">Questions/Réponses</div>
+                    </div>
+                    <div class="step">
+                        <div class="step-number">3</div>
+                        <div class="step-label">QCM</div>
+                    </div>
+                    <div class="step">
+                        <div class="step-number">4</div>
+                        <div class="step-label">Vrai/Faux</div>
+                    </div>
+                    <div class="step">
+                        <div class="step-number">5</div>
+                        <div class="step-label">Illustrations</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Form -->
+        <form method="post" enctype="multipart/form-data" id="enonce-form">
+            {% csrf_token %}
+            
+            <!-- Section 1: Énoncé -->
+            <div class="card mb-4" id="section-enonce">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0">
+                        <i class="bi bi-clipboard-data"></i> 1. Énoncé du cas clinique
+                    </h4>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        {% for field in enonce_form %}
+                        <div class="col-md-12 mb-3">
+                            <label for="{{ field.id_for_label }}" class="form-label">
+                                {{ field.label }}
+                                {% if field.field.required %}<span class="text-danger">*</span>{% endif %}
+                            </label>
+                            
+                            {{ field }}
+                            
+                            {% if field.help_text %}
+                            <div class="form-text">{{ field.help_text }}</div>
+                            {% endif %}
+                            
+                            {% if field.errors %}
+                            <div class="invalid-feedback d-block">
+                                {% for error in field.errors %}
+                                {{ error }}
+                                {% endfor %}
+                            </div>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Section 2: Questions/Réponses -->
+            <div class="card mb-4" id="section-qr">
+                <div class="card-header" style="border-left: 4px solid #0d6efd; background-color: #f8f9fa;">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h4 class="mb-0">
+                            <i class="bi bi-question-circle text-primary"></i> 2. Questions/Réponses
+                            <span class="badge bg-primary ms-2">{{ qr_formset.total_form_count }}</span>
+                        </h4>
+                        <button type="button" class="btn btn-success btn-sm" id="add-qr-form">
+                            <i class="bi bi-plus-lg"></i> Ajouter
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="alert alert-light mb-4">
+                        <i class="bi bi-lightbulb"></i>
+                        Ajoutez des questions avec leurs réponses et explications. 
+                        Vous pouvez ajouter plusieurs questions en cliquant sur "Ajouter".
+                    </div>
+                    
+                    <div id="qr-forms">
+                        {{ qr_formset.management_form }}
+                        
+                        {% for form in qr_formset %}
+                        <div class="card mb-3 qr-form" style="border-left: 3px solid #0d6efd;">
+                            <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                                <span class="text-primary">
+                                    <i class="bi bi-question-circle"></i> Question/Réponse #{{ forloop.counter }}
+                                </span>
+                                <button type="button" class="btn btn-danger btn-sm remove-form" 
+                                        data-form-type="qr">
+                                    <i class="bi bi-trash"></i> Supprimer
+                                </button>
+                            </div>
+                            <div class="card-body">
+                                <div class="row">
+                                    {% for field in form %}
+                                        {% if field.name != 'DELETE' and field.name != 'id' %}
+                                        <div class="col-md-12 mb-3">
+                                            <label for="{{ field.id_for_label }}" class="form-label">
+                                                {{ field.label }}
+                                                {% if field.field.required %}<span class="text-danger">*</span>{% endif %}
+                                            </label>
+                                            
+                                            {{ field }}
+                                            
+                                            {% if field.errors %}
+                                            <div class="invalid-feedback d-block">
+                                                {% for error in field.errors %}
+                                                {{ error }}
+                                                {% endfor %}
+                                            </div>
+                                            {% endif %}
+                                        </div>
+                                        {% else %}
+                                            {{ field }}
+                                        {% endif %}
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    
+                    <div id="empty-qr-form" style="display: none;">
+                        <div class="card mb-3 qr-form" style="border-left: 3px solid #0d6efd;">
+                            <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                                <span class="text-primary">
+                                    <i class="bi bi-question-circle"></i> Nouvelle question/réponse
+                                </span>
+                                <button type="button" class="btn btn-danger btn-sm remove-form" 
+                                        data-form-type="qr">
+                                    <i class="bi bi-trash"></i> Supprimer
+                                </button>
+                            </div>
+                            <div class="card-body">
+                                <div class="row">
+                                    {% for field in qr_formset.empty_form %}
+                                        {% if field.name != 'DELETE' and field.name != 'id' %}
+                                        <div class="col-md-12 mb-3">
+                                            <label for="{{ field.id_for_label }}" class="form-label">
+                                                {{ field.label }}
+                                                {% if field.field.required %}<span class="text-danger">*</span>{% endif %}
+                                            </label>
+                                            
+                                            {{ field }}
+                                        </div>
+                                        {% else %}
+                                            {{ field }}
+                                        {% endif %}
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    {% if not qr_formset.forms %}
+                    <div class="text-center py-4">
+                        <div class="text-muted mb-2">
+                            <i class="bi bi-question-circle display-4"></i>
+                        </div>
+                        <p class="text-muted">Aucune question/réponse ajoutée</p>
+                        <button type="button" class="btn btn-outline-primary" id="add-first-qr">
+                            <i class="bi bi-plus-lg"></i> Ajouter la première question
+                        </button>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Section 3: QCM -->
+            <div class="card mb-4" id="section-qcm">
+                <div class="card-header" style="border-left: 4px solid #198754; background-color: #f8f9fa;">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h4 class="mb-0">
+                            <i class="bi bi-list-check text-success"></i> 3. Questions à Choix Multiple (QCM)
+                            <span class="badge bg-success ms-2">{{ qcm_formset.total_form_count }}</span>
+                        </h4>
+                        <button type="button" class="btn btn-success btn-sm" id="add-qcm-form">
+                            <i class="bi bi-plus-lg"></i> Ajouter
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="alert alert-light mb-4">
+                        <i class="bi bi-lightbulb"></i>
+                        Créez des QCM avec jusqu'à 5 options. Indiquez les réponses correctes (ex: A, B, C).
+                    </div>
+                    
+                    <div id="qcm-forms">
+                        {{ qcm_formset.management_form }}
+                        
+                        {% for form in qcm_formset %}
+                        <div class="card mb-3 qcm-form" style="border-left: 3px solid #198754;">
+                            <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                                <span class="text-success">
+                                    <i class="bi bi-list-check"></i> QCM #{{ forloop.counter }}
+                                </span>
+                                <button type="button" class="btn btn-danger btn-sm remove-form" 
+                                        data-form-type="qcm">
+                                    <i class="bi bi-trash"></i> Supprimer
+                                </button>
+                            </div>
+                            <div class="card-body">
+                                <div class="row">
+                                    {% for field in form %}
+                                        {% if field.name != 'DELETE' and field.name != 'id' %}
+                                        <div class="col-md-12 mb-3">
+                                            <label for="{{ field.id_for_label }}" class="form-label">
+                                                {{ field.label }}
+                                                {% if field.field.required %}<span class="text-danger">*</span>{% endif %}
+                                            </label>
+                                            
+                                            {{ field }}
+                                            
+                                            {% if field.errors %}
+                                            <div class="invalid-feedback d-block">
+                                                {% for error in field.errors %}
+                                                {{ error }}
+                                                {% endfor %}
+                                            </div>
+                                            {% endif %}
+                                        </div>
+                                        {% else %}
+                                            {{ field }}
+                                        {% endif %}
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    
+                    <div id="empty-qcm-form" style="display: none;">
+                        <div class="card mb-3 qcm-form" style="border-left: 3px solid #198754;">
+                            <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                                <span class="text-success">
+                                    <i class="bi bi-list-check"></i> Nouveau QCM
+                                </span>
+                                <button type="button" class="btn btn-danger btn-sm remove-form" 
+                                        data-form-type="qcm">
+                                    <i class="bi bi-trash"></i> Supprimer
+                                </button>
+                            </div>
+                            <div class="card-body">
+                                <div class="row">
+                                    {% for field in qcm_formset.empty_form %}
+                                        {% if field.name != 'DELETE' and field.name != 'id' %}
+                                        <div class="col-md-12 mb-3">
+                                            <label for="{{ field.id_for_label }}" class="form-label">
+                                                {{ field.label }}
+                                                {% if field.field.required %}<span class="text-danger">*</span>{% endif %}
+                                            </label>
+                                            
+                                            {{ field }}
+                                        </div>
+                                        {% else %}
+                                            {{ field }}
+                                        {% endif %}
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    {% if not qcm_formset.forms %}
+                    <div class="text-center py-4">
+                        <div class="text-muted mb-2">
+                            <i class="bi bi-list-check display-4"></i>
+                        </div>
+                        <p class="text-muted">Aucun QCM ajouté</p>
+                        <button type="button" class="btn btn-outline-success" id="add-first-qcm">
+                            <i class="bi bi-plus-lg"></i> Ajouter le premier QCM
+                        </button>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Section 4: Vrai/Faux -->
+            <div class="card mb-4" id="section-vf">
+                <div class="card-header" style="border-left: 4px solid #dc3545; background-color: #f8f9fa;">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h4 class="mb-0">
+                            <i class="bi bi-check2-circle text-danger"></i> 4. Questions Vrai/Faux
+                            <span class="badge bg-danger ms-2">{{ vf_formset.total_form_count }}</span>
+                        </h4>
+                        <button type="button" class="btn btn-success btn-sm" id="add-vf-form">
+                            <i class="bi bi-plus-lg"></i> Ajouter
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="alert alert-light mb-4">
+                        <i class="bi bi-lightbulb"></i>
+                        Créez des affirmations que les étudiants doivent valider comme vraies ou fausses.
+                    </div>
+                    
+                    <div id="vf-forms">
+                        {{ vf_formset.management_form }}
+                        
+                        {% for form in vf_formset %}
+                        <div class="card mb-3 vf-form" style="border-left: 3px solid #dc3545;">
+                            <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                                <span class="text-danger">
+                                    <i class="bi bi-check2-circle"></i> Vrai/Faux #{{ forloop.counter }}
+                                </span>
+                                <button type="button" class="btn btn-danger btn-sm remove-form" 
+                                        data-form-type="vf">
+                                    <i class="bi bi-trash"></i> Supprimer
+                                </button>
+                            </div>
+                            <div class="card-body">
+                                <div class="row">
+                                    {% for field in form %}
+                                        {% if field.name != 'DELETE' and field.name != 'id' %}
+                                        <div class="col-md-12 mb-3">
+                                            <label for="{{ field.id_for_label }}" class="form-label">
+                                                {{ field.label }}
+                                                {% if field.field.required %}<span class="text-danger">*</span>{% endif %}
+                                            </label>
+                                            
+                                            {{ field }}
+                                            
+                                            {% if field.errors %}
+                                            <div class="invalid-feedback d-block">
+                                                {% for error in field.errors %}
+                                                {{ error }}
+                                                {% endfor %}
+                                            </div>
+                                            {% endif %}
+                                        </div>
+                                        {% else %}
+                                            {{ field }}
+                                        {% endif %}
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    
+                    <div id="empty-vf-form" style="display: none;">
+                        <div class="card mb-3 vf-form" style="border-left: 3px solid #dc3545;">
+                            <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                                <span class="text-danger">
+                                    <i class="bi bi-check2-circle"></i> Nouveau Vrai/Faux
+                                </span>
+                                <button type="button" class="btn btn-danger btn-sm remove-form" 
+                                        data-form-type="vf">
+                                    <i class="bi bi-trash"></i> Supprimer
+                                </button>
+                            </div>
+                            <div class="card-body">
+                                <div class="row">
+                                    {% for field in vf_formset.empty_form %}
+                                        {% if field.name != 'DELETE' and field.name != 'id' %}
+                                        <div class="col-md-12 mb-3">
+                                            <label for="{{ field.id_for_label }}" class="form-label">
+                                                {{ field.label }}
+                                                {% if field.field.required %}<span class="text-danger">*</span>{% endif %}
+                                            </label>
+                                            
+                                            {{ field }}
+                                        </div>
+                                        {% else %}
+                                            {{ field }}
+                                        {% endif %}
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    {% if not vf_formset.forms %}
+                    <div class="text-center py-4">
+                        <div class="text-muted mb-2">
+                            <i class="bi bi-check2-circle display-4"></i>
+                        </div>
+                        <p class="text-muted">Aucune question Vrai/Faux ajoutée</p>
+                        <button type="button" class="btn btn-outline-danger" id="add-first-vf">
+                            <i class="bi bi-plus-lg"></i> Ajouter la première question
+                        </button>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Section 5: Illustrations -->
+            <div class="card mb-4" id="section-ill">
+                <div class="card-header" style="border-left: 4px solid #0dcaf0; background-color: #f8f9fa;">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h4 class="mb-0">
+                            <i class="bi bi-images text-info"></i> 5. Illustrations
+                            <span class="badge bg-info ms-2">{{ ill_formset.total_form_count }}</span>
+                        </h4>
+                        <button type="button" class="btn btn-success btn-sm" id="add-ill-form">
+                            <i class="bi bi-plus-lg"></i> Ajouter
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="alert alert-light mb-4">
+                        <i class="bi bi-lightbulb"></i>
+                        Ajoutez des images illustratives pour le cas clinique (radiographies, photos, schémas, etc.).
+                    </div>
+                    
+                    <div id="ill-forms">
+                        {{ ill_formset.management_form }}
+                        
+                        {% for form in ill_formset %}
+                        <div class="card mb-3 ill-form" style="border-left: 3px solid #0dcaf0;">
+                            <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                                <span class="text-info">
+                                    <i class="bi bi-image"></i> Illustration #{{ forloop.counter }}
+                                </span>
+                                <button type="button" class="btn btn-danger btn-sm remove-form" 
+                                        data-form-type="ill">
+                                    <i class="bi bi-trash"></i> Supprimer
+                                </button>
+                            </div>
+                            <div class="card-body">
+                                <div class="row">
+                                    {% for field in form %}
+                                        {% if field.name != 'DELETE' and field.name != 'id' %}
+                                        <div class="col-md-12 mb-3">
+                                            <label for="{{ field.id_for_label }}" class="form-label">
+                                                {{ field.label }}
+                                                {% if field.field.required %}<span class="text-danger">*</span>{% endif %}
+                                            </label>
+                                            
+                                            {{ field }}
+                                            
+                                            {% if field.errors %}
+                                            <div class="invalid-feedback d-block">
+                                                {% for error in field.errors %}
+                                                {{ error }}
+                                                {% endfor %}
+                                            </div>
+                                            {% endif %}
+                                        </div>
+                                        {% else %}
+                                            {{ field }}
+                                        {% endif %}
+                                    {% endfor %}
+                                </div>
+                                
+                                {% if form.instance.image %}
+                                <div class="mt-3">
+                                    <p class="text-muted">Image actuelle :</p>
+                                    <div class="d-flex align-items-center">
+                                        <img src="{{ form.instance.image.url }}" 
+                                             class="img-thumbnail me-3" 
+                                             style="max-height: 100px;">
+                                        <div>
+                                            <small class="text-muted d-block">{{ form.instance.image.name }}</small>
+                                            <small class="text-muted">Ajoutée le {{ form.instance.crée_le|date:"d/m/Y" }}</small>
+                                        </div>
+                                    </div>
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    
+                    <div id="empty-ill-form" style="display: none;">
+                        <div class="card mb-3 ill-form" style="border-left: 3px solid #0dcaf0;">
+                            <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                                <span class="text-info">
+                                    <i class="bi bi-image"></i> Nouvelle illustration
+                                </span>
+                                <button type="button" class="btn btn-danger btn-sm remove-form" 
+                                        data-form-type="ill">
+                                    <i class="bi bi-trash"></i> Supprimer
+                                </button>
+                            </div>
+                            <div class="card-body">
+                                <div class="row">
+                                    {% for field in ill_formset.empty_form %}
+                                        {% if field.name != 'DELETE' and field.name != 'id' %}
+                                        <div class="col-md-12 mb-3">
+                                            <label for="{{ field.id_for_label }}" class="form-label">
+                                                {{ field.label }}
+                                                {% if field.field.required %}<span class="text-danger">*</span>{% endif %}
+                                            </label>
+                                            
+                                            {{ field }}
+                                        </div>
+                                        {% else %}
+                                            {{ field }}
+                                        {% endif %}
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    {% if not ill_formset.forms %}
+                    <div class="text-center py-4">
+                        <div class="text-muted mb-2">
+                            <i class="bi bi-images display-4"></i>
+                        </div>
+                        <p class="text-muted">Aucune illustration ajoutée</p>
+                        <button type="button" class="btn btn-outline-info" id="add-first-ill">
+                            <i class="bi bi-plus-lg"></i> Ajouter la première illustration
+                        </button>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Quick Navigation -->
+            <div class="card mb-4 d-none d-lg-block">
+                <div class="card-body">
+                    <h6 class="mb-3"><i class="bi bi-arrow-up-down"></i> Navigation rapide</h6>
+                    <div class="d-flex flex-wrap gap-2">
+                        <a href="#section-enonce" class="btn btn-outline-primary btn-sm">
+                            <i class="bi bi-clipboard"></i> Énoncé
+                        </a>
+                        <a href="#section-qr" class="btn btn-outline-primary btn-sm">
+                            <i class="bi bi-question-circle"></i> Questions
+                        </a>
+                        <a href="#section-qcm" class="btn btn-outline-success btn-sm">
+                            <i class="bi bi-list-check"></i> QCM
+                        </a>
+                        <a href="#section-vf" class="btn btn-outline-danger btn-sm">
+                            <i class="bi bi-check2-circle"></i> Vrai/Faux
+                        </a>
+                        <a href="#section-ill" class="btn btn-outline-info btn-sm">
+                            <i class="bi bi-images"></i> Illustrations
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Form Actions -->
+            <div class="card mt-4">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <a href="{% if action == 'update' %}{% url 'clinical_case_simple:enonce_detail' enonce.pk %}{% else %}{% url 'clinical_case_simple:enonce_list' %}{% endif %}" 
+                               class="btn btn-secondary">
+                                <i class="bi bi-x-circle"></i> Annuler
+                            </a>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button type="button" class="btn btn-outline-primary" id="scroll-to-top">
+                                <i class="bi bi-arrow-up"></i> Haut de page
+                            </button>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-check-circle"></i> 
+                                {% if action == 'update' %}Mettre à jour le cas{% else %}Créer le cas clinique{% endif %}
+                            </button>
+                        </div>
+                    </div>
+                    <div class="mt-3 text-center text-muted">
+                        <small>
+                            <i class="bi bi-save"></i> Tous les éléments seront enregistrés en une seule fois
+                        </small>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Function to add new form dynamically
+    function addForm(formType) {
+        const totalForms = document.getElementById(`id_${formType}-TOTAL_FORMS`);
+        const formsContainer = document.getElementById(`${formType}-forms`);
+        const emptyForm = document.getElementById(`empty-${formType}-form`);
+        
+        // Clone the empty form
+        const newForm = emptyForm.cloneNode(true);
+        newForm.style.display = 'block';
+        
+        // Update form indices
+        const formIndex = parseInt(totalForms.value);
+        newForm.innerHTML = newForm.innerHTML.replace(/__prefix__/g, formIndex);
+        
+        // Add to container
+        formsContainer.appendChild(newForm);
+        
+        // Update total forms count
+        totalForms.value = formIndex + 1;
+        
+        // Update badge count
+        updateBadgeCount(formType);
+        
+        // Scroll to the new form
+        newForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        
+        // Setup remove button for the new form
+        setupRemoveButton(newForm.querySelector('.remove-form'));
+        
+        // Hide empty state if visible
+        const emptyState = formsContainer.querySelector('.text-center');
+        if (emptyState) {
+            emptyState.style.display = 'none';
+        }
+    }
+    
+    // Function to update badge count
+    function updateBadgeCount(formType) {
+        const totalForms = document.getElementById(`id_${formType}-TOTAL_FORMS`);
+        const badge = document.querySelector(`#section-${formType} .card-header .badge`);
+        if (badge) {
+            badge.textContent = totalForms.value;
+        }
+    }
+    
+    // Function to setup remove button for a specific button
+    function setupRemoveButton(button) {
+        if (!button) return;
+        
+        button.addEventListener('click', function() {
+            const formType = this.dataset.formType;
+            const form = this.closest(`.${formType}-form`);
+            
+            // If this is an existing form (not new), mark it for deletion
+            const deleteCheckbox = form.querySelector('input[name$="-DELETE"]');
+            if (deleteCheckbox) {
+                deleteCheckbox.checked = true;
+                form.style.display = 'none'; // Hide instead of remove
+            } else {
+                form.remove(); // Remove new form completely
+                updateFormIndices(formType);
+            }
+            
+            updateBadgeCount(formType);
+            
+            // Show empty state if no forms left
+            const formsContainer = document.getElementById(`${formType}-forms`);
+            const visibleForms = formsContainer.querySelectorAll(`.${formType}-form:not([style*="display: none"])`);
+            const emptyState = formsContainer.querySelector('.text-center');
+            
+            if (visibleForms.length === 0 && emptyState) {
+                emptyState.style.display = 'block';
+            }
+        });
+    }
+    
+    // Function to setup all remove buttons
+    function setupRemoveButtons() {
+        document.querySelectorAll('.remove-form').forEach(button => {
+            if (!button.hasAttribute('data-event-added')) {
+                setupRemoveButton(button);
+                button.setAttribute('data-event-added', 'true');
+            }
+        });
+    }
+    
+    // Function to update form indices after removal
+    function updateFormIndices(formType) {
+        const forms = document.querySelectorAll(`.${formType}-form:not([style*="display: none"])`);
+        const totalForms = document.getElementById(`id_${formType}-TOTAL_FORMS`);
+        
+        forms.forEach((form, index) => {
+            // Update all field names and IDs
+            form.querySelectorAll('[name]').forEach(input => {
+                const oldName = input.name;
+                const newName = oldName.replace(/\d+/, index);
+                input.name = newName;
+                input.id = input.id.replace(/\d+/, index);
+            });
+            
+            // Update form header
+            const headerSpan = form.querySelector('.card-header span');
+            if (headerSpan) {
+                const formTypeText = formType === 'qr' ? 'Question/Réponse' : 
+                                    formType === 'qcm' ? 'QCM' :
+                                    formType === 'vf' ? 'Vrai/Faux' : 'Illustration';
+                headerSpan.innerHTML = headerSpan.innerHTML.replace(/#\d+/, `#${index + 1}`);
+            }
+        });
+        
+        totalForms.value = forms.length;
+    }
+    
+    // Initialize form counters and badges
+    function initializeFormCounts() {
+        const formTypes = ['qr', 'qcm', 'vf', 'ill'];
+        formTypes.forEach(formType => {
+            updateBadgeCount(formType);
+        });
+    }
+    
+    // Set up event listeners for add buttons
+    document.getElementById('add-qr-form')?.addEventListener('click', () => addForm('qr'));
+    document.getElementById('add-qcm-form')?.addEventListener('click', () => addForm('qcm'));
+    document.getElementById('add-vf-form')?.addEventListener('click', () => addForm('vf'));
+    document.getElementById('add-ill-form')?.addEventListener('click', () => addForm('ill'));
+    
+    // Set up event listeners for "Add first" buttons
+    document.getElementById('add-first-qr')?.addEventListener('click', () => addForm('qr'));
+    document.getElementById('add-first-qcm')?.addEventListener('click', () => addForm('qcm'));
+    document.getElementById('add-first-vf')?.addEventListener('click', () => addForm('vf'));
+    document.getElementById('add-first-ill')?.addEventListener('click', () => addForm('ill'));
+    
+    // Scroll to top button
+    document.getElementById('scroll-to-top')?.addEventListener('click', function() {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+    
+    // Update progress indicator on scroll
+    function updateProgressIndicator() {
+        const sections = document.querySelectorAll('.card[id^="section-"]');
+        const steps = document.querySelectorAll('.progress-steps .step');
+        const scrollPosition = window.scrollY + 100;
+        
+        let activeIndex = 0;
+        
+        sections.forEach((section, index) => {
+            const sectionTop = section.offsetTop;
+            const sectionHeight = section.offsetHeight;
+            
+            if (scrollPosition >= sectionTop && scrollPosition < sectionTop + sectionHeight) {
+                activeIndex = index;
+            }
+        });
+        
+        steps.forEach((step, index) => {
+            if (index <= activeIndex) {
+                step.classList.add('active');
+            } else {
+                step.classList.remove('active');
+            }
+        });
+    }
+    
+    // Initialize
+    initializeFormCounts();
+    setupRemoveButtons();
+    
+    // Setup scroll event for progress indicator
+    window.addEventListener('scroll', updateProgressIndicator);
+    updateProgressIndicator(); // Initial call
+    
+    // Form validation
+    const form = document.getElementById('enonce-form');
+    form.addEventListener('submit', function(event) {
+        if (!form.checkValidity()) {
+            event.preventDefault();
+            event.stopPropagation();
+            
+            // Find first invalid field and scroll to it
+            const invalidFields = form.querySelectorAll(':invalid');
+            if (invalidFields.length > 0) {
+                const firstInvalid = invalidFields[0];
+                
+                // Determine which section contains the invalid field
+                let targetSection = firstInvalid.closest('.card[id^="section-"]');
+                if (targetSection) {
+                    targetSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    
+                    // Highlight the section
+                    targetSection.style.boxShadow = '0 0 0 3px rgba(220, 53, 69, 0.25)';
+                    setTimeout(() => {
+                        targetSection.style.boxShadow = '';
+                    }, 3000);
+                }
+            }
+        }
+        form.classList.add('was-validated');
+    }, false);
+    
+    // Smooth scrolling for quick navigation
+    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+        anchor.addEventListener('click', function(e) {
+            const targetId = this.getAttribute('href');
+            if (targetId.startsWith('#section-')) {
+                e.preventDefault();
+                const targetElement = document.querySelector(targetId);
+                if (targetElement) {
+                    targetElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            }
+        });
+    });
+    
+    // Auto-expand textareas on focus
+    document.addEventListener('focus', function(e) {
+        if (e.target.tagName === 'TEXTAREA') {
+            e.target.style.minHeight = '150px';
+        }
+    }, true);
+    
+    document.addEventListener('blur', function(e) {
+        if (e.target.tagName === 'TEXTAREA' && !e.target.value) {
+            e.target.style.minHeight = '80px';
+        }
+    }, true);
+});
+</script>
+
+<style>
+/* Progress Steps */
+.progress-steps {
+    display: flex;
+    justify-content: space-between;
+    position: relative;
+    padding: 0 20px;
+}
+
+.progress-steps::before {
+    content: '';
+    position: absolute;
+    top: 25px;
+    left: 50px;
+    right: 50px;
+    height: 2px;
+    background-color: #dee2e6;
+    z-index: 1;
+}
+
+.step {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+    z-index: 2;
+}
+
+.step-number {
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    background-color: #dee2e6;
+    color: #6c757d;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    font-size: 1.2rem;
+    margin-bottom: 8px;
+    transition: all 0.3s ease;
+}
+
+.step-label {
+    font-size: 0.9rem;
+    color: #6c757d;
+    text-align: center;
+    transition: all 0.3s ease;
+}
+
+.step.active .step-number {
+    background-color: #0d6efd;
+    color: white;
+    transform: scale(1.1);
+}
+
+.step.active .step-label {
+    color: #0d6efd;
+    font-weight: 600;
+}
+
+/* Form styling */
+.form-control:focus {
+    border-color: #0d6efd;
+    box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
+}
+
+textarea.form-control {
+    min-height: 80px;
+    transition: min-height 0.3s ease;
+}
+
+.card {
+    border: 1px solid #dee2e6;
+    transition: box-shadow 0.3s ease;
+}
+
+.card:hover {
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+}
+
+.card-header {
+    background-color: #f8f9fa;
+    border-bottom: 1px solid #dee2e6;
+}
+
+/* Quick navigation */
+.quick-nav {
+    position: sticky;
+    top: 20px;
+    z-index: 100;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+    .progress-steps {
+        display: none;
+    }
+    
+    .step-label {
+        font-size: 0.8rem;
+    }
+    
+    .step-number {
+        width: 40px;
+        height: 40px;
+        font-size: 1rem;
+    }
+    
+    .card-header h4 {
+        font-size: 1.1rem;
+    }
+}
+
+@media (max-width: 576px) {
+    .btn-responsive {
+        display: block;
+        width: 100%;
+        margin-bottom: 0.5rem;
+    }
+    
+    .form-actions .btn {
+        width: 100%;
+        margin-bottom: 0.5rem;
+    }
+    
+    .form-actions {
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+}
+
+/* Animation for new forms */
+@keyframes highlight {
+    0% { background-color: rgba(13, 110, 253, 0.1); }
+    100% { background-color: transparent; }
+}
+
+.qr-form, .qcm-form, .vf-form, .ill-form {
+    animation: highlight 2s ease-out;
+}
+
+/* Floating action button for mobile */
+.floating-action-btn {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    z-index: 1000;
+    display: none;
+}
+
+@media (max-width: 768px) {
+    .floating-action-btn {
+        display: block;
+    }
+}
+</style>
+{% endblock %}

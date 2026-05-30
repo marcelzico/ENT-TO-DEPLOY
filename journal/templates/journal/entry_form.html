@@ -1,0 +1,135 @@
+{% extends 'journal/base_journal.html' %}
+{% load static %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block journal_content %}
+<div class="container">
+    <div class="row">
+        <div class="col-md-8 mx-auto">
+            <div class="card shadow">
+                <div class="card-header bg-primary text-white">
+                    <h3 class="mb-0">{{ title }}</h3>
+                    <small>Remplissez les informations de base de votre journée</small>
+                </div>
+                <div class="card-body">
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle me-2"></i>
+                        <strong>Comment ça marche ?</strong><br>
+                        1. Remplissez les informations de base ci-dessous (date, humeur, santé, stage)<br>
+                        2. Après création, vous pourrez ajouter vos sessions d'étude et cas cliniques<br>
+                        3. Vous pouvez ajouter autant de sessions que vous voulez par jour
+                    </div>
+                    
+                    <form method="post">
+                        {% csrf_token %}
+                        
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="{{ form.date.id_for_label }}" class="form-label fw-bold">Date</label>
+                                {{ form.date }}
+                                {% if form.date.errors %}
+                                <div class="text-danger small">{{ form.date.errors }}</div>
+                                {% endif %}
+                            </div>
+                            <div class="col-md-6">
+                                <label for="{{ form.day_type.id_for_label }}" class="form-label fw-bold">Type de journée</label>
+                                {{ form.day_type }}
+                                {% if form.day_type.errors %}
+                                <div class="text-danger small">{{ form.day_type.errors }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="{{ form.morning_mood.id_for_label }}" class="form-label">Humeur du matin (1-5)</label>
+                                {{ form.morning_mood }}
+                            </div>
+                            <div class="col-md-6">
+                                <label for="{{ form.evening_mood.id_for_label }}" class="form-label">Humeur du soir (1-5)</label>
+                                {{ form.evening_mood }}
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="{{ form.highlights.id_for_label }}" class="form-label">Évènements marquants</label>
+                            {{ form.highlights }}
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="{{ form.challenges.id_for_label }}" class="form-label">Défis rencontrés</label>
+                            {{ form.challenges }}
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="{{ form.gratitude.id_for_label }}" class="form-label">Gratitude</label>
+                            {{ form.gratitude }}
+                        </div>
+                        
+                        <div class="row mb-3">
+                            <div class="col-md-4">
+                                <label for="{{ form.sleep_hours.id_for_label }}" class="form-label">Heures de sommeil</label>
+                                {{ form.sleep_hours }}
+                            </div>
+                            <div class="col-md-4">
+                                <label for="{{ form.exercise_minutes.id_for_label }}" class="form-label">Exercice (minutes)</label>
+                                {{ form.exercise_minutes }}
+                            </div>
+                            <div class="col-md-4">
+                                <label for="{{ form.water_intake.id_for_label }}" class="form-label">Eau (litres)</label>
+                                {{ form.water_intake }}
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="{{ form.notes.id_for_label }}" class="form-label">Notes supplémentaires</label>
+                            {{ form.notes }}
+                        </div>
+                        
+                        <!-- Section Stage Clinique -->
+                        <div class="mt-4 p-3 border rounded">
+                            <h5 class="form-section-title mb-3" style="border-color: #ff6b35;">
+                                <i class="fas fa-stethoscope me-2"></i>Stage clinique (optionnel)
+                            </h5>
+                            <div class="row mb-3">
+                                <div class="col-md-6">
+                                    <label for="{{ form.clinical_field.id_for_label }}" class="form-label">Domaine clinique</label>
+                                    {{ form.clinical_field }}
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="{{ form.clinical_department.id_for_label }}" class="form-label">Service</label>
+                                    {{ form.clinical_department }}
+                                </div>
+                            </div>
+                            <div class="row mb-3">
+                                <div class="col-md-6">
+                                    <label for="{{ form.clinical_supervisor.id_for_label }}" class="form-label">Superviseur</label>
+                                    {{ form.clinical_supervisor }}
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="{{ form.shift_type.id_for_label }}" class="form-label">Type de garde</label>
+                                    {{ form.shift_type }}
+                                </div>
+                            </div>
+                            <div class="row mb-3">
+                                <div class="col-md-6">
+                                    <label for="{{ form.shift_hours.id_for_label }}" class="form-label">Heures de garde</label>
+                                    {{ form.shift_hours }}
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="d-grid gap-2 mt-4">
+                            <button type="submit" class="btn btn-primary btn-lg">
+                                <i class="fas fa-save me-2"></i>Créer l'entrée de base
+                            </button>
+                            <a href="{% url 'journal:home' %}" class="btn btn-secondary">Annuler</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

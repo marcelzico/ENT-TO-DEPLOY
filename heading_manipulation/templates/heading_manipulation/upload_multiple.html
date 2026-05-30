@@ -1,0 +1,30 @@
+{% extends "base.html" %}  <!-- adjust to your base template -->
+
+{% block content %}
+<div class="container mt-4">
+  <h2>Upload Multiple Word Documents</h2>
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    
+    <div class="mb-3">
+      {{ form.process_type.label_tag }}
+      {{ form.process_type }}
+      {% if form.process_type.errors %}
+        <div class="text-danger">{{ form.process_type.errors }}</div>
+      {% endif %}
+    </div>
+
+    <div class="mb-3">
+      {{ form.files.label_tag }}
+      {{ form.files }}
+      <div class="form-text">{{ form.files.help_text }}</div>
+      {% if form.files.errors %}
+        <div class="text-danger">{{ form.files.errors }}</div>
+      {% endif %}
+    </div>
+
+    <button type="submit" class="btn btn-primary">Upload and Process</button>
+    <a href="{% url 'heading_manipulation:home' %}" class="btn btn-secondary">Cancel</a>
+  </form>
+</div>
+{% endblock %}
